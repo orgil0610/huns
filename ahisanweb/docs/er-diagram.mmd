@@ -1,0 +1,98 @@
+erDiagram
+  users ||--o| herder_profiles : "herder account has"
+  users ||--o{ orders : "customer places"
+  users ||--o{ favorites : "customer saves"
+  users ||--o{ reviews : "customer writes"
+  herder_profiles ||--o{ herd_counts : "reports"
+  herder_profiles ||--o{ herd_yearly : "records"
+  herder_profiles ||--o{ animals : "raises"
+  herder_profiles ||--o{ products : "sells"
+  herder_profiles ||--o{ orders : "receives"
+  herder_profiles ||--o{ favorites : "is saved in"
+  herder_profiles ||--o{ reviews : "is rated by"
+  species ||--o{ herd_counts : "counted by"
+  species ||--o{ animals : "classifies"
+  species ||--o{ products : "comes from"
+  animals ||--o{ animal_weights : "has"
+  animals ||--o{ animal_photos : "has"
+  animals ||--o{ vaccinations : "has"
+  orders ||--|{ order_items : "contains"
+  products ||--o{ order_items : "sold as"
+  users { uuid id PK
+    user_role role
+    text email UK
+    text password_hash
+    text full_name }
+  herder_profiles { uuid user_id PK,FK
+    text slug UK
+    text display_name
+    text province
+    text soum
+    text bag
+    text story }
+  species { text code PK
+    text mongolian_name
+    text english_name
+    text young_name
+    text_array sexes
+    text_array purposes }
+  herd_counts { uuid herder_id PK,FK
+    text species_code PK,FK
+    int head_count }
+  herd_yearly { uuid herder_id PK,FK
+    smallint year PK
+    int total_head
+    int births
+    int purchases
+    int sales
+    int losses }
+  animals { uuid id PK
+    uuid herder_id FK
+    text tag "UK with herder_id"
+    text species_code FK
+    text breed
+    text sex
+    text purpose
+    date birth_date
+    animal_status status
+    bool is_public }
+  animal_weights { uuid id PK
+    uuid animal_id FK
+    date recorded_on "UK with animal_id"
+    numeric weight_kg }
+  animal_photos { uuid id PK
+    uuid animal_id FK
+    text url
+    date taken_on }
+  vaccinations { uuid id PK
+    uuid animal_id FK
+    text vaccine
+    date due_on
+    date administered_on
+    bool verified_by_vet }
+  products { uuid id PK
+    uuid herder_id FK
+    text species_code FK
+    text name
+    product_category category
+    int price_mnt
+    int quantity_available }
+  orders { uuid id PK
+    bigint order_no UK
+    uuid customer_id FK
+    uuid herder_id FK
+    fulfilment fulfilment
+    order_status status
+    int total_mnt }
+  order_items { uuid id PK
+    uuid order_id FK
+    uuid product_id FK
+    text product_name
+    int unit_price_mnt
+    int quantity }
+  favorites { uuid customer_id PK,FK
+    uuid herder_id PK,FK }
+  reviews { uuid id PK
+    uuid herder_id FK
+    uuid customer_id FK
+    smallint rating }
