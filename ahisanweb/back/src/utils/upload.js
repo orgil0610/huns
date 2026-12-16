@@ -19,7 +19,11 @@ function saveImage(dataUrl, folder) {
   if (typeof dataUrl !== 'string') throw bad('Оруулах зургаа сонгоно уу.');
   const m = /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=\s]+)$/.exec(dataUrl);
   if (!m) throw bad('Зураг JPG, PNG эсвэл WEBP байх ёстой.');
-  const buf = Buffer.from(m[2], 'base64');
+  return saveBuffer(Buffer.from(m[2], 'base64'), folder);
+}
+
+// Same checks for raw file bytes (used by the seed script).
+function saveBuffer(buf, folder) {
   if (buf.length < 100) throw bad('Зургийн файл хоосон эсвэл гэмтэлтэй байна.');
   if (buf.length > MAX_BYTES) throw bad('Зураг 6 MB-аас том байна.');
   const kind = SIGNATURES.find((s) => s.test(buf));
@@ -39,4 +43,6 @@ function removeImage(url) {
   fs.promises.unlink(file).catch(() => {});
 }
 
-module.exports = { saveImage, removeImage, UPLOAD_ROOT: ROOT };
+const isImage = (buf) => buf.length >= 100 && SIGNATURES.some((s) => s.test(buf));
+
+module.exports = { saveImage, saveBuffer, removeImage, isImage, UPLOAD_ROOT: ROOT };

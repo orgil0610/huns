@@ -6,6 +6,7 @@ const { hashPassword, verifyPassword } = require('../utils/password');
 const { sign } = require('../middleware/auth');
 const { HttpError, notFound } = require('../utils/httpError');
 const v = require('../utils/validate');
+const { saveImage, removeImage } = require('../utils/upload');
 
 const slugify = (s) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'herder';
 
@@ -43,4 +44,20 @@ exports.me = async (req, res) => {
   const u = await users.findById(req.user.id);
   if (!u) throw notFound('Бүртгэл олдсонгүй.');
   res.json({ user: u });
+};
+
+// Profile picture: an uploaded image (dataUrl). The old file is deleted after the new one is saved.
+exports.setAvatar = async (req, res) => {
+  const url = saveImage(req.body?.dataUrl, 'avatars');
+  let r;
+  try { r = await users.setAvatar(req.user.id, url); } catch (e) { removeImage(url); throw e; }
+  if (!r) { removeImage(url); throw notFound('Бүртгэл олдсонгүй.'); }
+  if (r.previous) removeImage(r.previous);
+  res.json({ user: await users.findById(req.user.id) });
+};
+exports.removeAvatar = async (req, res) => {
+  const r = await users.setAvatar(req.user.id, null);
+  if (!r) throw notFound('Бүртгэл олдсонгүй.');
+  if (r.previous) removeImage(r.previous);
+  res.json({ user: await users.findById(req.user.id) });
 };

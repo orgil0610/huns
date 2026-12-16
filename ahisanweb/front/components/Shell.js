@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { AvatarButton } from '@/components/Avatar';
 
 // Top bar for both areas. On phones the links become a bottom tab bar (see globals.css).
 export default function Shell({ theme, root, links, children }) {
@@ -19,7 +20,7 @@ export default function Shell({ theme, root, links, children }) {
           {links.map(([h, t, extra]) => <Link key={h} href={h} className={on(h) ? 'on' : ''}>{t}{extra}</Link>)}
         </nav>
         <div className="row tight">
-          {user ? <button className="btn ghost sm" onClick={signOut}>Гарах</button> : <>
+          {user ? <><AvatarButton /><button className="btn ghost sm" onClick={signOut}>Гарах</button></> : <>
             <Link className="btn ghost sm" href="/login?role=herder">Би малчин</Link>
             <Link className="btn sm" href="/login?role=customer">Нэвтрэх</Link></>}
         </div>

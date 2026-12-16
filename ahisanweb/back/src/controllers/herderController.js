@@ -118,15 +118,73 @@ exports.completeVaccination = async (req, res) => {
 };
 
 exports.listProducts = async (req, res) => res.json({ products: await products.listForHerder(req.user.id) });
+// Photos arrive as a list: uploaded images (data URLs) or web links. The first one becomes the cover.
+// Files are written first; if anything later fails they are removed again so no orphan files stay behind.
+function saveProductImages(list, already = 0) {
+  if (list === undefined || list === null) return [];
+  if (!Array.isArray(list)) throw bad('images жагсаалт байх ёстой.');
+  if (already + list.length > products.MAX_IMAGES) throw bad(`Нэг бүтээгдэхүүнд хамгийн ихдээ ${products.MAX_IMAGES} зураг оруулна.`);
+  const saved = [];
+  try {
+    for (const item of list) {
+      if (typeof item === 'string' && item.startsWith('data:')) saved.push(saveImage(item, 'products'));
+      else {
+        const url = v.str(item, 'images', { max: 500 });
+        if (!/^https?:\/\//i.test(url)) throw bad('Зургийн холбоос http:// эсвэл https://-ээр эхлэх ёстой.');
+        saved.push(url);
+      }
+    }
+  } catch (e) { saved.forEach(removeImage); throw e; }
+  return saved;
+}
+const ownProduct = async (req) => {
+  const id = v.uuid(req.params.id);
+  if (!(await products.owns(id, req.user.id))) throw notFound('Бүтээгдэхүүн олдсонгүй.');
+  return id;
+};
+
 exports.createProduct = async (req, res) => {
   const b = req.body || {};
-  const r = await products.create(req.user.id, {
+  const f = {
     name: v.str(b.name, 'name', { max: 120 }), category: v.oneOf(b.category, 'category', ['dairy', 'meat', 'wool', 'cashmere', 'other']),
     speciesCode: v.oneOf(b.speciesCode, 'speciesCode', codes, { optional: true }), description: v.str(b.description, 'description', { optional: true, max: 2000 }) || '',
     priceMnt: v.int(b.priceMnt, 'priceMnt', { min: 1 }), unit: v.str(b.unit, 'unit', { max: 40 }), quantityAvailable: v.int(b.quantityAvailable, 'quantityAvailable', { min: 0 }),
     producedOn: v.date(b.producedOn, 'producedOn', { optional: true }), pickupAvailable: v.bool(b.pickupAvailable, 'pickupAvailable', { optional: true }) ?? true,
-    deliveryAvailable: v.bool(b.deliveryAvailable, 'deliveryAvailable', { optional: true }) ?? false, imageUrl: v.str(b.imageUrl, 'imageUrl', { optional: true, max: 500 }) });
-  res.status(201).json({ id: r.id });
+    deliveryAvailable: v.bool(b.deliveryAvailable, 'deliveryAvailable', { optional: true }) ?? false };
+  if (!f.pickupAvailable && !f.deliveryAvailable) throw bad('Очиж авах эсвэл хүргэлтийн аль нэгийг сонгоно уу.');
+  const list = b.images ?? (b.imageUrl ? [b.imageUrl] : []); // imageUrl: older clients sent one link
+  const urls = saveProductImages(list);
+  try {
+    const r = await products.create(req.user.id, f, urls);
+    res.status(201).json({ id: r.id });
+  } catch (e) { urls.forEach(removeImage); throw e; }
+};
+exports.deleteProduct = async (req, res) => {
+  const urls = await products.remove(v.uuid(req.params.id), req.user.id);
+  if (!urls) throw notFound('Бүтээгдэхүүн олдсонгүй.');
+  urls.forEach(removeImage);
+  res.status(204).end();
+};
+exports.addProductImages = async (req, res) => {
+  const id = await ownProduct(req);
+  const list = req.body?.images;
+  if (!Array.isArray(list) || list.length < 1) throw bad('Дор хаяж нэг зураг сонгоно уу.');
+  const urls = saveProductImages(list, await products.imageCount(id));
+  try {
+    res.status(201).json({ images: await products.addImages(id, urls) });
+  } catch (e) { urls.forEach(removeImage); throw e; }
+};
+exports.deleteProductImage = async (req, res) => {
+  const id = await ownProduct(req);
+  const r = await products.deleteImage(id, v.uuid(req.params.imageId, 'imageId'));
+  if (!r) throw notFound('Зураг олдсонгүй.');
+  removeImage(r.url);
+  res.status(204).end();
+};
+exports.setProductCover = async (req, res) => {
+  const id = await ownProduct(req);
+  if (!(await products.setCover(id, v.uuid(req.params.imageId, 'imageId')))) throw notFound('Зураг олдсонгүй.');
+  res.json({ ok: true });
 };
 exports.updateProduct = async (req, res) => {
   const b = req.body || {};

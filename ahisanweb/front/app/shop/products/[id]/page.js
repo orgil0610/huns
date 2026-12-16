@@ -6,8 +6,9 @@ import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { useCart } from '@/lib/cart';
 import { fmt, date } from '@/lib/format';
-import { Loading, ErrorBox, Photo, Pill } from '@/components/ui';
+import { Loading, ErrorBox, Pill } from '@/components/ui';
 import { CATEGORY_MN } from '@/components/cards';
+import ProductGallery from '@/components/ProductGallery';
 
 export default function ProductPage() {
   const { id } = useParams();
@@ -29,7 +30,7 @@ export default function ProductPage() {
     <section>
       <Link href="/shop/market" className="small">‹ Зах</Link>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(320px,1fr))', marginTop: 8 }}>
-        <Photo label={p.name} ratio="4/3" src={p.image_url} code={p.species_code} />
+        <ProductGallery images={p.images?.length ? p.images : p.image_url ? [{ id: 'cover', url: p.image_url }] : []} name={p.name} code={p.species_code} />
         <div className="card" style={{ border: 0, background: 'none', padding: 0 }}>
           <div><Pill>{CATEGORY_MN[p.category] || 'Бүтээгдэхүүн'}</Pill></div><h1>{p.name}</h1>
           <div className="stat" style={{ fontSize: '1.6rem' }}>{fmt(p.price_mnt)} <span className="mute small">/ {p.unit}</span></div>

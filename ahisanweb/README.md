@@ -26,6 +26,17 @@ No migration tool? `psql "$DATABASE_URL" -f back/schema.sql` applies the same sc
 Demo logins after seeding: `batbayar@example.mn` (herder), `customer@example.mn` (customer), password = `SEED_PASSWORD`.
 Smoke test (API running, freshly seeded): `bash back/scripts/smoke.sh`.
 
+## 1b. Шинэ: бүтээгдэхүүний зураг, устгах, профайл зураг (migration 008)
+```bash
+cd back && npm run migrate   # 008_product_images_avatars.sql
+npm run seed                 # АНХААР: бүх датаг (бүртгэл, мал, бүтээгдэхүүн, захиалга, upload хийсэн зураг) устгаад зурагтай demo дата оруулна
+```
+- **Бүтээгдэхүүн нэмэхэд зураг**: 1-8 зураг зэрэг сонгоно. Эхэлж нэмсэн зураг нь нүүр зураг (карт дээр гарна); "Нүүр болгох"-оор сольж болно. Дэлгэрэнгүй хуудсанд бүх зураг сумтай + жижиг зургуудтай харагдана. Дараа нь нэмэх / устгах боломжтой.
+- **Бүтээгдэхүүн устгах**: "Миний бүтээгдэхүүн" → "Устгах". Зураг, хадгалсан (♥) нь хамт устна; өмнөх захиалгын түүх (нэр, үнэ) хадгалагдана. Зөвхөн өөрийн бүтээгдэхүүнийг устгана.
+- **Профайл зураг**: малчин "Профайл" хуудаснаас, хэн ч дээд мөрөн дэх дугуй зураг дээр дарж солино. Малчны нийтийн хуудас, картан дээр харагдана.
+- **Seed зураг**: интернэттэй үед Wikimedia Commons-оос жинхэнэ зураг татаж `images/cache/`-д хадгална (`images/CREDITS.md`). Интернетгүй бол `images/fallback/` дахь зурсан зургийг хэрэглэнэ. `npm run seed -- --offline` нь шууд зурсан зургийг ашиглана.
+- API: `POST herder/products` (`images: [dataUrl...]`), `DELETE herder/products/:id`, `POST herder/products/:id/images`, `DELETE herder/products/:id/images/:imageId`, `PUT herder/products/:id/images/:imageId/cover`, `PUT|DELETE auth/me/avatar` (`{ dataUrl }`).
+
 ## 2. Tables (derived from the prototype)
 | Table | Purpose | Prototype feature |
 |---|---|---|

@@ -26,7 +26,7 @@ export default function HerderProfile() {
     <section>
       <Link href="/shop" className="small">‹ Нүүр</Link>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(320px,1fr))', marginTop: 8 }}>
-        <Photo label={h.display_name} h={260} />
+        <Photo label={h.display_name} h={260} src={h.photo_url} />
         <div className="card" style={{ border: 0, background: 'none', padding: 0 }}>
           <h1>{h.display_name}</h1><div className="mute">{[h.province, h.soum && `${h.soum} сум`, h.bag && `${h.bag}-р баг`].filter(Boolean).join(' · ')}</div>
           <div className="row tight">{h.rating && <Pill k="gold">★ {h.rating} ({h.review_count})</Pill>}{h.has_vet_records && <Pill k="ver">Малын эмчийн бүртгэлтэй</Pill>}</div>

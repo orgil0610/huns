@@ -11,6 +11,8 @@ const C = require('../controllers/customerController');
 router.post('/auth/register', limit(), ah(A.register));
 router.post('/auth/login', limit(), ah(A.login));
 router.get('/auth/me', auth, ah(A.me));
+router.put('/auth/me/avatar', auth, ah(A.setAvatar));     // profile picture, herder or customer
+router.delete('/auth/me/avatar', auth, ah(A.removeAvatar));
 
 // Public (no sign-in): browsing herders, public animals and products
 router.get('/species', ah(P.species));
@@ -39,6 +41,10 @@ router.patch('/herder/vaccinations/:id/complete', h, ah(H.completeVaccination));
 router.get('/herder/products', h, ah(H.listProducts));
 router.post('/herder/products', h, ah(H.createProduct));
 router.patch('/herder/products/:id', h, ah(H.updateProduct));
+router.delete('/herder/products/:id', h, ah(H.deleteProduct));
+router.post('/herder/products/:id/images', h, ah(H.addProductImages));
+router.delete('/herder/products/:id/images/:imageId', h, ah(H.deleteProductImage));
+router.put('/herder/products/:id/images/:imageId/cover', h, ah(H.setProductCover));
 router.get('/herder/orders', h, ah(H.listOrders));
 router.post('/herder/orders/:id/advance', h, ah(H.advanceOrder));
 router.get('/herder/profile', h, ah(H.getProfile));

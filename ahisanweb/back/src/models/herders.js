@@ -13,13 +13,13 @@ exports.list = async ({ province, species }) => {
   const p = [], w = [];
   if (province) { p.push(province); w.push(`h.province = $${p.length}`); }
   if (species) { p.push(species); w.push(`EXISTS (SELECT 1 FROM herd_counts c WHERE c.herder_id = h.user_id AND c.species_code = $${p.length} AND c.head_count > 0)`); }
-  return (await query(`SELECT h.user_id AS id, h.slug, h.display_name, h.province, h.soum, h.bag, ${RATING}, ${VERIFIED}
-    FROM herder_profiles h ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY h.display_name`, p)).rows;
+  return (await query(`SELECT h.user_id AS id, h.slug, h.display_name, h.province, h.soum, h.bag, u.avatar_url AS photo_url, ${RATING}, ${VERIFIED}
+    FROM herder_profiles h JOIN users u ON u.id = h.user_id ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY h.display_name`, p)).rows;
 };
 
 exports.getBySlug = async (slug) => {
-  const h = (await query(`SELECT h.user_id AS id, h.slug, h.display_name, h.province, h.soum, h.bag, h.story, ${RATING}, ${VERIFIED}
-    FROM herder_profiles h WHERE h.slug = $1`, [slug])).rows[0];
+  const h = (await query(`SELECT h.user_id AS id, h.slug, h.display_name, h.province, h.soum, h.bag, h.story, u.avatar_url AS photo_url, ${RATING}, ${VERIFIED}
+    FROM herder_profiles h JOIN users u ON u.id = h.user_id WHERE h.slug = $1`, [slug])).rows[0];
   if (!h) return null;
   const [herd, reviews] = await Promise.all([
     query('SELECT species_code, head_count FROM herd_counts WHERE herder_id = $1 AND head_count > 0', [h.id]),
@@ -29,7 +29,8 @@ exports.getBySlug = async (slug) => {
   return { ...h, herd: herd.rows, reviews: reviews.rows };
 };
 
-exports.getOwn = async (id) => (await query('SELECT * FROM herder_profiles WHERE user_id = $1', [id])).rows[0];
+exports.getOwn = async (id) => (await query(
+  'SELECT h.*, u.avatar_url FROM herder_profiles h JOIN users u ON u.id = h.user_id WHERE h.user_id = $1', [id])).rows[0];
 
 exports.updateProfile = async (id, f) =>
   (await query(`UPDATE herder_profiles SET display_name = COALESCE($2, display_name), story = COALESCE($3, story),

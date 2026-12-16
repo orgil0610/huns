@@ -26,6 +26,7 @@ export function ProductCard({ p }) {
         <Photo label={p.name} ratio="4/3" src={p.image_url} code={p.species_code} />
         <span className="chip">{CATEGORY_MN[p.category] || p.category}</span>
         {!soldOut && p.quantity_available <= 5 && <span className="chip hot">Ердөө {p.quantity_available} үлдсэн</span>}
+        {p.image_count > 1 && <span className="chip cnt" title={`${p.image_count} зураг`}>📷 {p.image_count}</span>}
       </Link>
       <div className="pbody">
         <Link href={`/shop/products/${p.id}`} className="ptitle"><h3>{p.name}</h3></Link>

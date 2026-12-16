@@ -22,6 +22,9 @@ app.use(cors({
 
 // Photo uploads carry the image inside JSON, so that one route gets a larger body limit.
 app.use('/api/herder/animals/:id/photos', express.json({ limit: '9mb' }));
+app.use('/api/auth/me/avatar', express.json({ limit: '9mb' }));
+// A new product can carry up to 8 photos (each is shrunk in the browser first, max 6 MB each here).
+app.use('/api/herder/products', express.json({ limit: '60mb' }));
 app.use(express.json({ limit: '100kb' }));
 
 // Uploaded photos (see utils/upload.js). Long cache: every file has a unique random name.

@@ -57,6 +57,8 @@ export const api = {
   register: (b) => request('POST', '/auth/register', { body: b }).then((d) => (setToken(d.token), d)),
   login: (b) => request('POST', '/auth/login', { body: b }).then((d) => (setToken(d.token), d)),
   me: () => get('/auth/me'),
+  setAvatar: (dataUrl) => request('PUT', '/auth/me/avatar', { body: { dataUrl }, timeout: 60000 }), // returns { user }
+  removeAvatar: () => request('DELETE', '/auth/me/avatar'),
   logout: () => setToken(null),
   // public / customer browsing
   species: () => get('/species'),
@@ -92,8 +94,13 @@ export const api = {
   bulkVaccinate: (b) => request('POST', '/herder/vaccinations/bulk', { body: b }), // { animalIds, vaccine, administeredOn | dueOn }
   completeVaccination: (id, b) => request('PATCH', `/herder/vaccinations/${id}/complete`, { body: b }),
   herderProducts: () => get('/herder/products'),
-  addProduct: (b) => request('POST', '/herder/products', { body: b }),
+  // b.images: list of photo data URLs (or https links); the first one is the cover
+  addProduct: (b) => request('POST', '/herder/products', { body: b, timeout: 120000 }),
   updateProduct: (id, b) => request('PATCH', `/herder/products/${id}`, { body: b }),
+  deleteProduct: (id) => request('DELETE', `/herder/products/${id}`),
+  addProductImages: (id, images) => request('POST', `/herder/products/${id}/images`, { body: { images }, timeout: 120000 }),
+  deleteProductImage: (id, imageId) => request('DELETE', `/herder/products/${id}/images/${imageId}`),
+  setProductCover: (id, imageId) => request('PUT', `/herder/products/${id}/images/${imageId}/cover`),
   herderOrders: () => get('/herder/orders'),
   advanceOrder: (id) => request('POST', `/herder/orders/${id}/advance`),
   profile: () => get('/herder/profile'),
