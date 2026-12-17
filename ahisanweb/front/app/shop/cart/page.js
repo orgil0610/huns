@@ -6,10 +6,15 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useCart } from '@/lib/cart';
 import { fmt } from '@/lib/format';
-import { Empty } from '@/components/ui';
+import { Photo } from '@/components/ui';
+import { Choices } from '@/components/shop/filters';
+import Stepper from '@/components/shop/Stepper';
+import Icon from '@/components/Icon';
+
+const WAYS = [['pickup', 'Очиж авна'], ['delivery', 'Хүргүүлнэ']];
 
 export default function Cart() {
-  const { items, remove, clear, total } = useCart();
+  const { items, setQuantity, remove, clear, total } = useCart();
   const { user } = useAuth();
   const router = useRouter();
   const [mode, setMode] = useState('pickup');
@@ -18,8 +23,9 @@ export default function Cart() {
   // Same key while the cart is unchanged: pressing "order" again after a lost answer does not buy twice.
   const checkoutKey = useRef(null);
   useEffect(() => { checkoutKey.current = null; }, [items, mode]);
-  if (!items.length) return <section><h1>Сагс</h1><Empty>Сагс хоосон байна. <Link href="/shop/market">Зах руу орох</Link></Empty></section>;
-  const unsupported = items.filter((i) => !(mode === 'pickup' ? i.pickup : i.delivery));
+  if (!items.length) return <section className="wrap page"><h1>Сагс</h1><div className="empty"><p>Сагс хоосон байна.</p><Link className="btn" href="/shop/market">Бүтээгдэхүүн үзэх</Link></div></section>;
+  const unsupported = items.filter((i) => !i[mode]);
+  const sellers = [...new Set(items.map((i) => i.herder_name))];
   async function place() {
     setErr(''); setBusy(true);
     checkoutKey.current ??= crypto.randomUUID?.(); // missing only on plain http addresses
@@ -27,21 +33,28 @@ export default function Cart() {
     catch (x) { setErr(x.message); setBusy(false); }
   }
   return (
-    <section>
+    <section className="wrap page">
       <h1>Сагс</h1>
-      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(320px,1fr))' }}>
-        <div className="row" style={{ flexDirection: 'column', alignItems: 'stretch' }}>{items.map((i) => (
-          <div className="card" key={i.id}><div className="row between"><div><b>{i.name}</b><br /><span className="small mute">{i.herder_name} · {i.quantity} × {fmt(i.price_mnt)}</span></div>
-            <div className="row"><b className="price">{fmt(i.quantity * i.price_mnt)}</b><button className="btn ghost sm" onClick={() => remove(i.id)}>Хасах</button></div></div></div>))}</div>
-        <div className="card" style={{ background: 'var(--soft)' }}>
-          <h3>Захиалгын дүн</h3><div className="row between"><span>Нийт</span><b className="price">{fmt(total)}</b></div>
-          <label>Хүлээн авах<select value={mode} onChange={(e) => setMode(e.target.value)}><option value="pickup">Очиж авах</option><option value="delivery">Хүргэлт</option></select></label>
-          {unsupported.length > 0 && <div className="alert bad">{unsupported.map((i) => i.name).join(', ')}: {mode === 'pickup' ? 'очиж авах' : 'хүргэлт'} боломжгүй.</div>}
-          <div className="alert note">Төлбөрийн систем удахгүй. Малчин төлбөрөө шууд баталгаажуулна.</div>
+      <div className="cart">
+        <div>{sellers.map((name) => (
+          <div className="cart-group" key={name}><h2>{name}</h2>
+            <ul>{items.filter((i) => i.herder_name === name).map((i) => (
+              <li key={i.id}>
+                <Link href={`/shop/products/${i.id}`} tabIndex={-1} aria-hidden="true"><Photo label={i.name} ratio="1/1" src={i.image_url} code={i.species_code} /></Link>
+                <div><Link href={`/shop/products/${i.id}`}><b>{i.name}</b></Link><small>{fmt(i.price_mnt)} / {i.unit}</small>
+                  <Stepper label={`${i.name}: тоо`} value={i.quantity} max={i.stock} onChange={(n) => setQuantity(i.id, n)} /></div>
+                <div><b>{fmt(i.quantity * i.price_mnt)}</b><button type="button" className="icon-btn" aria-label={`${i.name}: сагснаас хасах`} onClick={() => remove(i.id)}><Icon name="delete" size={22} /></button></div>
+              </li>))}</ul></div>))}</div>
+        <aside className="summary" aria-label="Захиалга">
+          <h2>Захиалга</h2>
+          <Choices label="Хүлээн авах арга" options={WAYS} value={mode} onChange={setMode} />
+          {unsupported.length > 0 && <div className="alert bad">{mode === 'pickup' ? 'Очиж авах' : 'Хүргүүлэх'} боломжгүй: {unsupported.map((i) => i.name).join(', ')}</div>}
+          <div className="summary-total"><span>Нийт</span><b>{fmt(total)}</b></div>
           {err && <div className="alert bad" role="alert">{err}</div>}
-          {user?.role === 'customer' ? <button className="btn" onClick={place} disabled={busy || unsupported.length > 0}>{busy ? 'Илгээж байна…' : 'Захиалах'}</button>
-            : <Link className="btn" href="/login?role=customer">Захиалахын тулд нэвтрэх</Link>}
-        </div>
+          {user?.role === 'customer' ? <button type="button" className="btn big block" onClick={place} disabled={busy || unsupported.length > 0}>{busy ? 'Илгээж байна' : 'Захиалах'}</button>
+            : <Link className="btn big block" href="/login?role=customer">Нэвтэрч захиалах</Link>}
+          <p className="hint">Одоо төлбөр авахгүй. Малчин захиалгыг хүлээж аваад тантай холбогдоно.{sellers.length > 1 && ` ${sellers.length} малчинд тус тусдаа захиалга очно.`}</p>
+        </aside>
       </div>
     </section>
   );

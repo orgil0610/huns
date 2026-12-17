@@ -1,6 +1,7 @@
 'use client';
 import { useRef, useState } from 'react';
 import { filesToDataUrls } from '@/lib/image';
+import Icon from '@/components/Icon';
 
 // Picks several photos for a new product. The order is the order they were added: the first one is the cover.
 // value: list of data URLs; onChange(newList).
@@ -43,7 +44,7 @@ export default function ImagePicker({ value, onChange, max = 8 }) {
           onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && input.current?.click()}
           onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
           onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files); }}>
-          <span style={{ fontSize: '1.6rem' }} aria-hidden="true">📷</span>
+          <Icon name="photo_camera" size={30} />
           {busy ? 'Зураг бэлдэж байна…' : value.length ? 'Дахин зураг нэмэх' : 'Бүтээгдэхүүний зураг сонгох'}
           <span className="small">Хэд хэдэн зураг зэрэг сонгож болно · эхний зураг нүүр зураг болно · {value.length}/{max}</span>
         </div>

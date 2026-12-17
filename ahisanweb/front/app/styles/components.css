@@ -1,0 +1,48 @@
+/* Parts used on both the shop and the herder side. */
+@layer components {
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--s3);
+    min-height: 44px; padding: var(--s3) var(--s5); border: 1px solid transparent; border-radius: var(--radius-m);
+    background: var(--btn-bg, var(--brand)); color: var(--btn-ink, var(--on-brand)); border-color: var(--btn-line, transparent);
+    font: inherit; font-weight: 600; text-decoration: none; text-align: center; cursor: pointer;
+    transition: background-color var(--fast), border-color var(--fast), scale var(--fast) var(--ease);
+  }
+  .btn:hover { background: var(--btn-hover, var(--brand-strong)); color: var(--btn-ink, var(--on-brand)); border-color: var(--btn-line-hover, transparent); filter: none; }
+  .btn:active { scale: .98; transform: none; }
+  .btn:disabled, .btn[aria-disabled='true'] { opacity: 1; background: var(--sunken); color: var(--ink-soft); border-color: var(--line); cursor: not-allowed; scale: none; }
+  .btn.ghost { --btn-bg: var(--surface); --btn-ink: var(--ink); --btn-line: var(--line-strong); --btn-hover: var(--sunken); --btn-line-hover: var(--ink-soft); border-width: 1px; }
+  .btn.on-photo { --btn-bg: oklch(100% 0 0 / .16); --btn-ink: white; --btn-line: oklch(100% 0 0 / .55); --btn-hover: oklch(100% 0 0 / .28); --btn-line-hover: white; backdrop-filter: blur(6px); }
+  .btn.light { --btn-bg: white; --btn-ink: var(--ink); --btn-hover: oklch(94% .006 75); }
+  .btn.sm { min-height: 36px; padding: var(--s2) var(--s4); font-size: var(--text-s); border-radius: var(--radius-s); }
+  .btn.big { min-height: 52px; padding: var(--s4) var(--s6); font-size: var(--text-l); }
+  .btn.block { width: 100%; }
+
+  .card { box-shadow: none; border-color: var(--line); border-radius: var(--radius-l); }
+  .pill { font-weight: 600; font-size: var(--text-xs); padding: var(--s1) var(--s3); border-radius: var(--radius-s); }
+  .eyebrow { text-transform: none; letter-spacing: 0; font-size: var(--text-s); font-weight: 600; color: var(--brand); }
+  .fs legend { text-transform: none; letter-spacing: 0; font-size: var(--text-s); font-weight: 600; }
+  .alert { font-weight: 500; border-radius: var(--radius-m); }
+  .empty { border: 1px dashed var(--line-strong); border-radius: var(--radius-l); padding: var(--s8) var(--s5); background: none; }
+
+  label { font-size: var(--text-s); font-weight: 600; color: var(--ink); gap: var(--s2); }
+  input, select, textarea { background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-m); padding: 10px var(--s4); min-height: 44px; transition: border-color var(--fast); }
+  input[type='checkbox'], input[type='radio'] { min-height: 0; width: 20px; height: 20px; }
+  input:hover, select:hover, textarea:hover { border-color: var(--ink-soft); }
+  input:focus, select:focus, textarea:focus { border-color: var(--brand); outline: 2px solid var(--brand); outline-offset: -1px; box-shadow: none; }
+  input::placeholder, textarea::placeholder { color: var(--ink-soft); opacity: 1; }
+  select {
+    appearance: none; padding-right: 40px; cursor: pointer; background-repeat: no-repeat; background-position: right 12px center; background-size: 18px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='%23665c55'%3E%3Cpath d='M480-345 240-585l56-56 184 184 184-184 56 56-240 240Z'/%3E%3C/svg%3E");
+  }
+  .avcam { color: var(--on-brand); }
+  .avatar { background: var(--brand-soft); color: var(--brand-strong); font-weight: 600; }
+
+  .theme-herder h1 { margin: var(--s3) 0 var(--s5); } .theme-herder h2 { margin: var(--s7) 0 var(--s4); } .theme-herder .row h1 { margin: 0; }
+  label.check, .fs label { font-weight: 500; }
+  .card.filters { flex-direction: row; } .card.filters label { flex: 1 1 180px; }
+  .bars { height: 216px; }
+  .filter-toggle { display: none; } @media (max-width: 900px) { .filter-toggle { display: inline-flex; } }
+
+  /* The herder menu becomes a bar at the bottom of a phone. Blur on its parent would pin it to the header instead. */
+  @media (max-width: 700px) { .top { backdrop-filter: none; background: var(--surface); } }
+}

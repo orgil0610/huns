@@ -2,34 +2,28 @@
 import { useState } from 'react';
 import { assetUrl } from '@/lib/api';
 import { Photo } from '@/components/ui';
+import Icon from '@/components/Icon';
 
-// Product page photos: one big picture (the cover first) with arrows and a row of thumbnails underneath.
+// One big picture (the cover first) and a row of small ones under it.
 export default function ProductGallery({ images, name, code }) {
-  const list = images?.length ? images : [];
-  const [i, setI] = useState(0);
-  if (!list.length) return <Photo label={name} ratio="4/3" code={code} />;
-  const n = list.length, cur = Math.min(i, n - 1);
-  const go = (d) => setI((cur + d + n) % n);
+  const [at, setAt] = useState(0);
+  if (!images?.length) return <div className="gallery-big"><Photo label={name} ratio="1/1" code={code} /></div>;
+  const n = images.length, current = Math.min(at, n - 1);
+  const go = (step) => setAt((current + step + n) % n);
   return (
-    <div className="pgallery" onKeyDown={(e) => { if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); }}>
-      <div className="pmain">
-        <Photo key={list[cur].id} label={`${name} — зураг ${cur + 1}/${n}`} ratio="4/3" src={list[cur].url} code={code} />
+    <div className="gallery-big" onKeyDown={(e) => { if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); }}>
+      <div className="gallery-main">
+        <Photo key={images[current].id} label={`${name}, зураг ${current + 1}`} ratio="1/1" src={images[current].url} code={code} />
         {n > 1 && <>
-          <button type="button" className="parrow l" onClick={() => go(-1)} aria-label="Өмнөх зураг">‹</button>
-          <button type="button" className="parrow r" onClick={() => go(1)} aria-label="Дараагийн зураг">›</button>
-          <span className="pcount">{cur + 1} / {n}</span>
+          <button type="button" className="round left" onClick={() => go(-1)} aria-label="Өмнөх зураг"><Icon name="chevron_left" /></button>
+          <button type="button" className="round right" onClick={() => go(1)} aria-label="Дараагийн зураг"><Icon name="chevron_right" /></button>
         </>}
       </div>
-      {n > 1 && (
-        <div className="pthumbs" role="tablist" aria-label="Бүтээгдэхүүний зургууд">
-          {list.map((im, j) => (
-            <button key={im.id} type="button" role="tab" aria-selected={j === cur} className={j === cur ? 'on' : ''} onClick={() => setI(j)} aria-label={`Зураг ${j + 1}`}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={assetUrl(im.url)} alt="" loading="lazy" />
-            </button>
-          ))}
-        </div>
-      )}
+      {n > 1 && <div className="gallery-small">{images.map((image, i) => (
+        <button key={image.id} type="button" aria-pressed={i === current} onClick={() => setAt(i)} aria-label={`Зураг ${i + 1}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={assetUrl(image.url)} alt="" loading="lazy" />
+        </button>))}</div>}
     </div>
   );
 }

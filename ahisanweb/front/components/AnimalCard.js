@@ -78,33 +78,21 @@ export function HerderAnimalCard({ a, youngName, selected, onToggle, onPhoto }) 
   );
 }
 
-// Customer card: photo-led and inviting, with the trust signals (vaccination, weight, herder) up front.
+// Customer card: the photo, then what a buyer checks first (kind, age, weight, vaccine).
 export function ShopAnimalCard({ a }) {
-  const sale = a.status === 'for_sale';
-  const vaxOk = a.vaccination_status === 'up_to_date';
+  const vaccinated = a.vaccination_status === 'up_to_date';
   return (
-    <Link href={`/shop/animals/${a.id}`} className="scard">
-      <div className="smedia">
-        <Photo label={`${a.tag} ${a.breed}`} ratio="4/3" src={a.photo_url} code={a.species_code} />
-        {sale && <span className="ribbon">Худалдаанд</span>}
-        {vaxOk && <span className={`trust${a.vet_verified ? ' ver' : ''}`}><VaxIcon a={a} size={16} />{a.vet_verified ? 'Малын эмч баталсан' : 'Вакцинжсан'}</span>}
-      </div>
-      <div className="sbody">
-        <div className="stitle">
-          <h3>{a.breed} {SPECIES[a.species_code]?.mn.toLowerCase()}</h3>
-          <span className="code">{a.tag}</span>
-        </div>
-        <div className="sstats">
-          <div><small>Нас</small><b>{ageText(a.age_months) || '—'}</b></div>
-          <div><small>Жин</small><b>{a.latest_weight_kg != null ? `${Number(a.latest_weight_kg)} кг` : '—'}</b></div>
-          <div><small>Хүйс</small><b>{sexMn(a.sex)}</b></div>
-        </div>
-        {!vaxOk && <div className="mute small">{vaxLabel(a)}</div>}
-        <div className="sfoot">
-          <span className="who">{a.herder_name}{a.herder_province ? ` · ${a.herder_province}` : ''}</span>
-          <span className="go">Үзэх →</span>
-        </div>
-      </div>
-    </Link>
+    <article className="item">
+      <Link href={`/shop/animals/${a.id}`} className="item-link">
+        <span className="item-photo">
+          <Photo label={`${a.breed} ${SPECIES[a.species_code]?.mn.toLowerCase()}`} ratio="css" src={a.photo_url} code={a.species_code} />
+          {a.status === 'for_sale' && <span className="flag">Зарж байна</span>}
+        </span>
+        <h3>{a.breed} {SPECIES[a.species_code]?.mn.toLowerCase()}</h3>
+        <span className="item-facts">{[sexMn(a.sex), ageText(a.age_months), a.latest_weight_kg != null && `${Number(a.latest_weight_kg)} кг`].filter(Boolean).join(' · ')}</span>
+        <span className={`item-vax${vaccinated ? ' good' : ''}`}><VaxIcon a={a} size={18} />{vaxLabel(a)}</span>
+        {a.herder_name && <span className="item-meta">{a.herder_name} · {a.herder_province}</span>}
+      </Link>
+    </article>
   );
 }

@@ -1,49 +1,56 @@
 'use client';
 import Link from 'next/link';
 import { useRouteParam } from '@/lib/useRouteParams';
-import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
-import { useAuth } from '@/lib/auth';
+import { coverFor } from '@/lib/catalog';
+import { date } from '@/lib/format';
 import { SPECIES } from '@/lib/species';
-import { Badge, Empty, Loading, ErrorBox, Notice, Photo, Pill } from '@/components/ui';
+import { Empty, Loading, ErrorBox } from '@/components/ui';
+import { Avatar } from '@/components/Avatar';
 import { ProductCard } from '@/components/cards';
 import { ShopAnimalCard } from '@/components/AnimalCard';
+import FavoriteButton from '@/components/FavoriteButton';
+import Icon from '@/components/Icon';
+
+const Stars = ({ n }) => <span className="stars" role="img" aria-label={`5-аас ${n}`}>{[1, 2, 3, 4, 5].map((i) => <Icon key={i} name="star_fill" size={18} className={i <= n ? 'star' : 'star off'} />)}</span>;
 
 export default function HerderProfile() {
   const slug = useRouteParam('slug');
-  const { user } = useAuth();
   const { data, error, loading, reload } = useApi(async () => {
     const [h, a, p] = await Promise.all([api.herder(slug), api.animals({ herder: slug }), api.products({ herder: slug })]);
-    return { h: h.herder, a: a.animals, p: p.products };
+    return { h: h.herder, animals: a.animals, products: p.products };
   }, [slug]);
-  const [msg, setMsg] = useState('');
-  if (loading) return <Loading />;
-  if (error) return <ErrorBox error={error} onRetry={reload} />;
-  const { h } = data;
-  const fav = async () => { try { await api.addFavorite(h.id); setMsg('Хадгалагдлаа'); } catch (x) { setMsg(user?.role === 'customer' ? x.message : 'Хадгалахын тулд худалдан авагчаар нэвтэрнэ үү.'); } };
+  if (loading && !data) return <section className="wrap page"><Loading /></section>;
+  if (error) return <section className="wrap page"><ErrorBox error={error} onRetry={reload} /></section>;
+  const { h, animals, products } = data;
+  const herd = h.herd.filter((x) => x.head_count > 0);
   return (
-    <section>
-      <Link href="/shop" className="small">‹ Нүүр</Link>
-      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(320px,1fr))', marginTop: 8 }}>
-        <Photo label={h.display_name} h={260} src={h.photo_url} />
-        <div className="card" style={{ border: 0, background: 'none', padding: 0 }}>
-          <h1>{h.display_name}</h1><div className="mute">{[h.province, h.soum && `${h.soum} сум`, h.bag && `${h.bag}-р баг`].filter(Boolean).join(' · ')}</div>
-          <div className="row tight">{h.rating && <Pill k="gold">★ {h.rating} ({h.review_count})</Pill>}{h.has_vet_records && <Pill k="ver">Малын эмчийн бүртгэлтэй</Pill>}</div>
-          <p>{h.story}</p>
-          <div className="row"><button className="btn ghost" onClick={fav}>Хадгалах</button>
-            <button className="btn ghost" onClick={() => setMsg('Мессеж илгээх боломж удахгүй нэмэгдэнэ.')}>Малчинд бичих</button></div>
-          <Notice>{msg}</Notice></div>
+    <article className="herder-page">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="herder-wide" src={coverFor(h.slug)} alt="" width="1600" height="560" />
+      <div className="wrap">
+        <header className="herder-head">
+          <Avatar src={h.photo_url} name={h.display_name} size={128} />
+          <div><h1>{h.display_name}</h1>
+            <p><Icon name="location_on" size={20} />{[h.province, h.soum && `${h.soum} сум`, h.bag && `${h.bag}-р баг`].filter(Boolean).join(', ')}</p>
+            <p>{h.rating ? <><Icon name="star_fill" size={20} className="star" />{h.rating} · {h.review_count} үнэлгээ</> : 'Үнэлгээ хараахан алга'}{h.has_vet_records && <span className="vet-note"><Icon name="verified_fill" size={20} className="vet" />Малын эмчийн бүртгэлтэй</span>}</p></div>
+          <FavoriteButton kind="herder" id={h.id} name={h.display_name} />
+        </header>
+        <div className="herder-about">
+          <p className="herder-story">{h.story}</p>
+          {herd.length > 0 && <ul className="herd" aria-label="Сүргийн тоо">{herd.map((x) => <li key={x.species_code}><b>{x.head_count}</b>{SPECIES[x.species_code].mn.toLowerCase()}</li>)}</ul>}
+        </div>
+
+        <div className="block-head"><h2>Бүтээгдэхүүн</h2></div>
+        {products.length ? <div className="items">{products.map((p) => <ProductCard key={p.id} p={p} />)}</div> : <Empty>Одоогоор зарж байгаа бүтээгдэхүүн алга.</Empty>}
+
+        {animals.length > 0 && <><div className="block-head"><h2>Мал</h2></div><div className="items wide">{animals.map((a) => <ShopAnimalCard key={a.id} a={a} />)}</div></>}
+
+        <div className="block-head"><h2>Худалдан авагчдын үнэлгээ</h2></div>
+        {h.reviews.length ? <ul className="reviews">{h.reviews.map((r) => <li key={`${r.customer_name}${r.created_at}`}><div><b>{r.customer_name}</b><Stars n={r.rating} /><small>{date(r.created_at)}</small></div>{r.comment && <p>{r.comment}</p>}</li>)}</ul>
+          : <Empty>Үнэлгээ алга. Захиалга тань дууссаны дараа <Link href="/shop/orders">захиалгын хуудаснаас</Link> үнэлж болно.</Empty>}
       </div>
-      <h2>Сүрэг</h2>
-      {/* Only animals this herder keeps (head count above 0). */}
-      <div className="row tight">{h.herd.filter((x) => x.head_count > 0).map((x) => <span key={x.species_code} className="card" style={{ flexDirection: 'row', alignItems: 'center', padding: '6px 12px' }}><Badge code={x.species_code} size={28} />&nbsp;{SPECIES[x.species_code].mn} {x.head_count}</span>)}</div>
-      <h2>Мал</h2>
-      {data.a.length ? <div className="grid cards">{data.a.map((a) => <ShopAnimalCard key={a.id} a={a} />)}</div> : <Empty>Нийтэд нээлттэй малын бүртгэл алга.</Empty>}
-      <h2>Бүтээгдэхүүн</h2>
-      {data.p.length ? <div className="grid">{data.p.map((p) => <ProductCard key={p.id} p={p} />)}</div> : <Empty>Бүтээгдэхүүн алга.</Empty>}
-      <h2>Үнэлгээ</h2>
-      {h.reviews.length ? h.reviews.map((r, i) => <div className="card" key={i} style={{ marginBottom: 8 }}><b>{r.customer_name} {'★'.repeat(r.rating)}</b>{r.comment}</div>) : <Empty>Үнэлгээ алга. Энэ малчнаас захиалаад анхны үнэлгээг үлдээгээрэй.</Empty>}
-    </section>
+    </article>
   );
 }

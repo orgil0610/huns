@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { api, assetUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fileToDataUrl } from '@/lib/image';
+import Icon from '@/components/Icon';
 
 const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
 
@@ -44,7 +45,7 @@ export function AvatarEditor({ onChanged }) {
     <div className="avedit">
       <button type="button" className="avbtn" onClick={() => input.current?.click()} disabled={busy} aria-label="Профайл зураг солих">
         <Avatar src={user?.avatar_url} name={user?.full_name} size={112} />
-        <span className="avcam" aria-hidden="true">📷</span>
+        <span className="avcam"><Icon name="photo_camera" size={20} /></span>
       </button>
       <div className="col">
         <b>Профайл зураг</b>
@@ -70,7 +71,7 @@ export function AvatarButton() {
   return (
     <>
       <button type="button" className="avbtn sm" onClick={() => input.current?.click()} disabled={busy}
-        title={err || 'Профайл зураг солих'} aria-label={`${user.full_name} — профайл зураг солих`}>
+        title={err || 'Профайл зураг солих'} aria-label={`${user.full_name}: профайл зураг солих`}>
         <Avatar src={user.avatar_url} name={user.full_name} size={36} />
       </button>
       {err && <span className="small averr" role="alert" title={err}>Зураг хадгалагдсангүй</span>}

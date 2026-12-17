@@ -22,7 +22,7 @@ server=''
 stop() { if [ -n "$server" ]; then kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true; server=''; fi; }
 trap 'stop; rm -rf "$work"' EXIT
 wait_for() { for _ in $(seq 120); do [ "$(curl -m 5 -s -o /dev/null -w '%{http_code}' "$1")" = 200 ] && return; sleep 0.5; done; echo "No answer from $1"; cat "$work/server.log"; exit 1; }
-seed() { (cd ../back && node src/db/seeds/seed.js --offline) | tail -1; }
+seed() { (cd ../back && node src/db/seeds/seed.js) | tail -1; }
 
 echo '== rules'
 npm test
