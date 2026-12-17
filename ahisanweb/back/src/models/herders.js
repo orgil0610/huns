@@ -17,7 +17,10 @@ exports.list = async ({ province, species }) => {
   const p = [], w = [];
   if (province) { p.push(province); w.push(`h.province = $${p.length}`); }
   if (species) { p.push(species); w.push(`EXISTS (SELECT 1 FROM herd_counts c WHERE c.herder_id = h.user_id AND c.species_code = $${p.length} AND c.head_count > 0)`); }
-  return (await query(`SELECT h.user_id AS id, h.slug, h.display_name, h.province, h.soum, h.bag, u.avatar_url AS photo_url, ${RATING}, ${VERIFIED}
+  return (await query(`SELECT h.user_id AS id, h.slug, h.display_name, h.province, h.soum, h.bag, u.avatar_url AS photo_url, ${RATING}, ${VERIFIED},
+      (SELECT count(*)::int FROM products p WHERE p.herder_id = h.user_id AND p.is_active) AS product_count,
+      ARRAY(SELECT c.species_code FROM herd_counts c JOIN species s ON s.code = c.species_code
+            WHERE c.herder_id = h.user_id AND c.head_count > 0 ORDER BY s.sort_order) AS species
     FROM herder_profiles h JOIN users u ON u.id = h.user_id ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY h.display_name`, p)).rows;
 };
 

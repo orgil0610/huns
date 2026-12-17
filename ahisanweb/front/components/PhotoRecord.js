@@ -4,6 +4,7 @@ import { api } from '@/lib/api';
 import { date } from '@/lib/format';
 import { fileToDataUrl, today } from '@/lib/image';
 import { Photo } from '@/components/ui';
+import Icon from '@/components/Icon';
 
 // Photo log for one animal, recorded like weigh-ins: a date, a picture and an optional note.
 // The newest photo (by date) is the one shown on the animal's card.
@@ -50,7 +51,7 @@ export default function PhotoRecord({ animal, onSaved }) {
           {preview
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={preview} alt="Сонгосон зураг" />
-            : <><span style={{ fontSize: '1.8rem' }} aria-hidden="true">📷</span>Зураг авах эсвэл сонгох<span className="small">(утаснаас шууд камер нээгдэнэ)</span></>}
+            : <><Icon name="photo_camera" size={32} />Зураг авах эсвэл сонгох<span className="small">(утаснаас шууд камер нээгдэнэ)</span></>}
         </div>
         <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) load(f); }} />
         <label>Огноо<input type="date" value={takenOn} max={today()} onChange={(e) => setTakenOn(e.target.value)} required /></label>

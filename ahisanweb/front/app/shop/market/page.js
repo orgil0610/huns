@@ -1,95 +1,69 @@
-"use client";
-import { useEffect, useMemo, useState } from "react";
-import { api } from "@/lib/api";
-import { useApi, useDebounced } from "@/lib/useApi";
-import { CODES, SPECIES } from "@/lib/species";
-import { Empty, Loading, ErrorBox } from "@/components/ui";
-import { ProductCard, LiveCard, CATEGORY_MN } from "@/components/cards";
+'use client';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
+import { api } from '@/lib/api';
+import { useApi, useDebounced } from '@/lib/useApi';
+import { CODES, SPECIES } from '@/lib/species';
+import { Empty, Loading, ErrorBox } from '@/components/ui';
+import { ProductCard, CATEGORY_MN } from '@/components/cards';
+import { ShopAnimalCard } from '@/components/AnimalCard';
+import { FilterPanel, Select, Toggle } from '@/components/shop/filters';
 
-const F0 = { category: "", species: "", herder: "", province: "", maxPrice: "", inStock: "", sort: "newest", q: "" };
-const KEYS = Object.keys(F0);
+const KEYS = ['q', 'category', 'species', 'herder', 'province', 'maxPrice', 'inStock', 'sort'];
 
-export default function Market() {
-  const [f, setF] = useState(F0);
-  const [ready, setReady] = useState(false);
-  const [showFilters, setShowFilters] = useState(false);
+// The address holds the filters: a filtered list can be shared, reloaded, and reached from the menu or the search box.
+function Market() {
+  const router = useRouter(), params = useSearchParams();
+  const f = Object.fromEntries(KEYS.map((k) => [k, params.get(k) ?? '']));
+  const change = (next) => {
+    const kept = Object.entries({ ...f, ...next }).filter(([, v]) => v);
+    router.replace(kept.length ? `/shop/market?${new URLSearchParams(kept)}` : '/shop/market', { scroll: false });
+  };
 
-  // Start from the link's filters (e.g. /shop/market?category=meat&species=cattle from the meat chart).
-  useEffect(() => {
-    const u = new URLSearchParams(window.location.search);
-    const init = { ...F0 };
-    KEYS.forEach((k) => { if (u.get(k)) init[k] = u.get(k); });
-    setF(init);
-    setReady(true);
-  }, []);
-  // Keep the address in sync so a filtered list can be shared or reloaded.
-  useEffect(() => {
-    if (!ready) return;
-    const q = new URLSearchParams(Object.entries(f).filter(([k, v]) => v && !(k === "sort" && v === "newest"))).toString();
-    window.history.replaceState(null, "", q ? `?${q}` : window.location.pathname);
-  }, [f, ready]);
+  // Typing a price waits a moment before it becomes a filter.
+  const [price, setPrice] = useState(f.maxPrice);
+  const settled = useDebounced(price, 500);
+  useEffect(() => setPrice(f.maxPrice), [f.maxPrice]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only a settled price may change the address
+  useEffect(() => { if (settled === price && settled !== f.maxPrice) change({ maxPrice: settled }); }, [settled]);
 
-  // Typing in the price or search box waits a moment before asking the server.
-  const typed = useDebounced(JSON.stringify({ maxPrice: f.maxPrice, q: f.q }), 400);
-  const query = useMemo(() => ({ ...f, ...JSON.parse(typed) }), [f, typed]);
-  const herders = useApi(() => api.herders(), []);
+  const herders = useApi(() => api.herders(), []).data?.herders ?? [];
   const { data, error, loading, reload } = useApi(async () => {
-    if (!ready) return null;
-    const q = Object.fromEntries(Object.entries(query).filter(([, v]) => v));
-    const [p, live] = await Promise.all([api.products(q), api.animals({ forSale: "true", species: query.species || undefined })]);
-    return { p: p.products, live: live.animals };
-  }, [JSON.stringify(query), ready]);
+    const [p, live] = await Promise.all([
+      api.products(f),
+      f.category || f.q ? { animals: [] } : api.animals({ forSale: 'true', species: f.species, herder: f.herder }),
+    ]);
+    return { products: p.products, live: live.animals };
+  }, [params.toString()]);
 
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? (e.target.checked ? "true" : "") : e.target.value });
-  const pick = (k, v) => setF({ ...f, [k]: f[k] === v ? "" : v });
-  const active = KEYS.some((k) => k !== "sort" && f[k]);
-  const hs = herders.data?.herders || [];
-  const provinces = [...new Set(hs.map((h) => h.province))].filter(Boolean).sort();
+  const provinces = [...new Set(herders.map((h) => h.province))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'mn'));
+  const active = ['category', 'species', 'herder', 'province', 'maxPrice', 'inStock'].filter((k) => f[k]).length;
+  const title = f.q ? `${f.q}: хайлтын үр дүн` : f.category ? CATEGORY_MN[f.category] ?? 'Бүтээгдэхүүн' : 'Бүх бүтээгдэхүүн';
 
   return (
-    <section>
-      <h1>Зах</h1>
-      <p className="mute" style={{ marginTop: 0 }}>Малчдаас шууд: мах, сүү, ноос ноолуур.</p>
-      <div className="split">
-        <aside className="side" aria-label="Шүүлтүүр">
-          <button className="btn ghost sm filter-toggle" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>Шүүлтүүр{active ? " •" : ""}</button>
-          <div className={`sidebody${showFilters ? " open" : ""}`}>
-            <div className="sidehead"><b>Шүүлтүүр</b>{active && <button className="linkish small" onClick={() => setF(F0)}>Арилгах</button>}</div>
-            <label>Хайх<input type="search" value={f.q} onChange={set("q")} placeholder="ж: аарц, борц" maxLength={60} /></label>
-            <fieldset className="fs"><legend>Ангилал</legend>
-              <div className="chips">{Object.entries(CATEGORY_MN).map(([k, t]) => (
-                <button key={k} type="button" className={`fchip${f.category === k ? " on" : ""}`} onClick={() => pick("category", k)}>{t}</button>))}</div>
-            </fieldset>
-            <fieldset className="fs"><legend>Мал</legend>
-              <div className="chips">{CODES.map((c) => (
-                <button key={c} type="button" className={`fchip${f.species === c ? " on" : ""}`} onClick={() => pick("species", c)}>{SPECIES[c].mn}</button>))}</div>
-            </fieldset>
-            <label>Малчин
-              <select value={f.herder} onChange={set("herder")}><option value="">Бүгд</option>{hs.map((h) => <option key={h.id} value={h.slug}>{h.display_name}</option>)}</select></label>
-            <label>Аймаг
-              <select value={f.province} onChange={set("province")}><option value="">Бүгд</option>{provinces.map((p) => <option key={p}>{p}</option>)}</select></label>
-            <label>Дээд үнэ (₮)<input type="number" min="1" step="1000" inputMode="numeric" value={f.maxPrice} onChange={set("maxPrice")} placeholder="ж: 50000" /></label>
-            <label className="check"><input type="checkbox" checked={!!f.inStock} onChange={set("inStock")} />Зөвхөн нөөцтэй</label>
-          </div>
-        </aside>
-        <div className="main">
-          <div className="resultbar">
-            <span className="mute">{data ? `${data.p.length} бүтээгдэхүүн` : ""}{loading && data ? " · шинэчилж байна…" : ""}</span>
-            <label className="row tight" style={{ flexDirection: "row", alignItems: "center" }}>Эрэмбэ
-              <select value={f.sort} onChange={set("sort")} style={{ width: "auto" }}><option value="newest">Шинэ нь эхэндээ</option><option value="price_asc">Үнэ: багаас их</option></select></label>
-          </div>
-          {!data && loading ? <Loading /> : error ? <ErrorBox error={error} onRetry={reload} /> : data && (
-            <>
-              {data.p.length ? <div className="grid">{data.p.map((p) => <ProductCard key={p.id} p={p} />)}</div>
-                : <Empty>Шүүлтүүрт тохирох бүтээгдэхүүн алга.</Empty>}
-              <h2>Худалдаанд буй амьд мал</h2>
-              <p className="mute small" style={{ marginTop: 0 }}>Эдгээр нь малчны зарж буй амьд мал (хүнсний бүтээгдэхүүн биш).</p>
-              {data.live.length ? <div className="grid">{data.live.map((a) => <LiveCard key={a.id} a={a} />)}</div>
-                : <Empty>Одоогоор худалдаанд амьд мал алга.</Empty>}
-            </>
-          )}
+    <section className="wrap page">
+      <h1>{title}</h1>
+      <FilterPanel active={active} onClear={() => router.replace(f.q ? `/shop/market?${new URLSearchParams({ q: f.q })}` : '/shop/market', { scroll: false })}>
+        <Select label="Ангилал" value={f.category} onChange={(category) => change({ category })} options={[['', 'Бүгд'], ...Object.entries(CATEGORY_MN)]} />
+        <Select label="Мал" value={f.species} onChange={(species) => change({ species })} options={[['', 'Бүх мал'], ...CODES.map((c) => [c, SPECIES[c].mn])]} />
+        <Select label="Аймаг" value={f.province} onChange={(province) => change({ province })} options={[['', 'Бүх аймаг'], ...provinces.map((p) => [p, p])]} />
+        <Select label="Малчин" value={f.herder} onChange={(herder) => change({ herder })} options={[['', 'Бүх малчин'], ...herders.map((h) => [h.slug, h.display_name])]} />
+        <label className="field"><span>Дээд үнэ, ₮</span><input type="number" min="1" step="1000" inputMode="numeric" placeholder="50000" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
+        <Select label="Эрэмбэ" value={f.sort} onChange={(sort) => change({ sort })} options={[['', 'Шинэ нь эхэнд'], ['price_asc', 'Хямд нь эхэнд']]} />
+        <Toggle checked={!!f.inStock} onChange={(on) => change({ inStock: on ? 'true' : '' })}>Дууссаныг нуух</Toggle>
+      </FilterPanel>
+
+      {!data && loading ? <Loading /> : error ? <ErrorBox error={error} onRetry={reload} /> : data && (
+        <div aria-busy={loading} className="results">
+          <p className="result-count" role="status">{data.products.length} бүтээгдэхүүн</p>
+          {data.products.length ? <div className="items">{data.products.map((p) => <ProductCard key={p.id} p={p} />)}</div>
+            : <Empty>Тохирох бүтээгдэхүүн олдсонгүй. Шүүлтүүрээ цөөлөөд үзээрэй.</Empty>}
+          {data.live.length > 0 && <>
+            <div className="block-head"><h2>Зарж байгаа амьд мал</h2></div>
+            <div className="items wide">{data.live.map((a) => <ShopAnimalCard key={a.id} a={a} />)}</div></>}
         </div>
-      </div>
+      )}
     </section>
   );
 }
+export default function MarketPage() { return <Suspense fallback={<section className="wrap page"><Loading /></section>}><Market /></Suspense>; }

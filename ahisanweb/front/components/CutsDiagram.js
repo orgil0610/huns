@@ -23,9 +23,10 @@ export default function CutsDiagram({ code, products = [] }) {
 
   const meat = products.filter((p) => p.category === 'meat' && p.species_code === code);
   const from = meat.length ? Math.min(...meat.map((p) => p.price_mnt)) : null;
+  const best = map.cuts.reduce((a, b) => (b.tender > a.tender ? b : a)); // shown first, so the panel is never empty
   const byName = (n) => map.cuts.find((c) => c.mn === n);
-  const activeName = hover || pinned;
-  const active = activeName && byName(activeName);
+  const active = byName(hover) ?? byName(pinned) ?? best; // a cut pinned on one animal may not exist on the next
+  const activeName = active.mn;
   const move = (e) => {
     const r = box.current?.getBoundingClientRect();
     if (r) setTip({ x: e.clientX - r.left, y: e.clientY - r.top });
@@ -63,7 +64,7 @@ export default function CutsDiagram({ code, products = [] }) {
             <text key={c.id} x={c.lx} y={c.ly} className={`clabel${activeName === c.mn ? ' on' : ''}`} textAnchor="middle">{c.mn.split(' (')[0]}</text>
           ))}
         </svg>
-        {hover && active && (
+        {hover && (
           <div className="cuttip" style={{ left: tip.x, top: tip.y }} role="tooltip">
             <b>{active.mn}</b>
             <p>{active.desc}</p>
@@ -73,26 +74,16 @@ export default function CutsDiagram({ code, products = [] }) {
       </div>
 
       <aside className="cutpanel" aria-live="polite">
-        {active ? (
-          <>
-            <div className="eyebrow">{SPECIES[code]?.gen} мах</div>
-            <h3>{active.mn}</h3>
-            <p>{active.desc}</p>
-            <div className="krow"><span>Зөөлөн</span><Dots n={active.tender} /></div>
-            <div className="krow"><span>Болгох арга</span><b>{active.how}</b></div>
-            <div className="dishes">{active.dishes.map((d) => <span key={d}>{d}</span>)}</div>
-            {pinned && <button type="button" className="linkish" onClick={() => setPinned(null)}>Сонголтоо цуцлах</button>}
-          </>
-        ) : (
-          <>
-            <div className="eyebrow">Махны хөтөч</div>
-            <h3>{map.title}</h3>
-            <p>Зураг дээрх хэсэг бүр дээр хулганаа аваачвал (утсан дээр товшвол) аль хоолонд тохирох, хэр зөөлөн, яаж болгохыг харуулна.</p>
-          </>
-        )}
+        <div className="eyebrow">{SPECIES[code]?.gen} мах</div>
+        <h3>{active.mn}</h3>
+        <p>{active.desc}</p>
+        <div className="krow"><span>Зөөлөн</span><Dots n={active.tender} /></div>
+        <div className="krow"><span>Болгох арга</span><b>{active.how}</b></div>
+        <div className="dishes">{active.dishes.map((d) => <span key={d}>{d}</span>)}</div>
+        <p className="hint">Зураг дээрх хэсгийг сонгож үзээрэй.</p>
         <div className="cutcta">
           {from != null ? <div className="from"><small>Энэ малын мах</small><b>{fmt(from)}-аас</b></div> : <div className="from"><small>Мах</small><b>Малчдаас шууд</b></div>}
-          <Link className="btn" href={`/shop/market?category=meat&species=${code}`}>Мах захиалах →</Link>
+          <Link className="btn" href={`/shop/market?category=meat&species=${code}`}>Мах үзэх</Link>
         </div>
       </aside>
     </div>

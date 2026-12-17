@@ -2,67 +2,17 @@
 // WARNING: every run first DELETES ALL DATA (accounts, animals, products, orders...) and every uploaded file,
 // then adds the demo data again. Species reference data and the migration history are kept.
 // Demo accounts: batbayar@example.mn, oyunaa@example.mn, ganbold@example.mn (herders), customer@example.mn. Password: SEED_PASSWORD.
-// Photos: downloaded once from Wikimedia Commons (free licences, see images/CREDITS.md) and cached in images/cache/.
-// Without internet the drawn pictures in images/fallback/ are used instead, so seeding always works offline.
+// Photos: images/photos/, free licences, photographers in images/CREDITS.md.
 const fs = require('fs');
 const path = require('path');
 const { pool, tx } = require('../../config/db');
 const env = require('../../config/env');
 const { hashPassword } = require('../../utils/password');
-const { saveBuffer, isImage } = require('../../utils/upload');
+const { saveBuffer } = require('../../utils/upload');
 const { platform } = require('../../platform');
 
 const IMG = path.join(__dirname, 'images');
-const CACHE = path.join(IMG, 'cache');
-// Picture key -> Wikimedia Commons file names. An empty list means the drawn picture is used.
-const COMMONS = {
-  aaruul: ['Aaruul.jpg'],
-  milk: ['Milk_glass.jpg', 'Milk_Bottles_of_the_Late_19th_century.jpg'],
-  mutton: ['Lamb_meat.jpg', 'Mutton_chop.jpg'],
-  beef: ['FoodMeat.jpg'],
-  horsemeat: [], tarag: [], camelmilk: [], cashmere: [], felt: [],
-  horse: ['Mongolian-horse.jpg', 'Naadam_2023_-_Horse_racing_09.jpg'],
-  cattle: ['Bos_grunniens_at_Yundrok_Yumtso_Lake.jpg', 'Bos_grunniens_at_Letdar_on_Annapurna_Circuit.jpg'],
-  camel: ['KhongorynElsCamels.jpg'],
-  sheep: ['Flock_of_sheep.jpg', 'Sheep_eating_grass_edit02.jpg'],
-  goat: ['Sheep_and_goats_in_Kyzyl_Kum_(Uzbekistan).jpg'],
-};
-const offline = process.argv.includes('--offline');
-let online = !offline;
-
-async function download(name) {
-  const file = path.join(CACHE, name.replace(/[^\w.()-]/g, '_'));
-  if (fs.existsSync(file)) return fs.readFileSync(file);
-  if (!online) return null;
-  try {
-    const res = await fetch(`https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(name)}?width=1200`, {
-      headers: { 'User-Agent': 'MalchinMarketSeed/1.0 (student demo project)' }, signal: AbortSignal.timeout(20000) });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (!isImage(buf)) throw new Error('not an image');
-    fs.mkdirSync(CACHE, { recursive: true });
-    fs.writeFileSync(file, buf);
-    return buf;
-  } catch (e) {
-    console.warn(`  ! ${name}: ${e.message}`);
-    if (e.name === 'TimeoutError' || e.message === 'fetch failed') { // network problem, not a missing file
-      online = false; console.warn('  ! No internet: using the drawn pictures from now on.');
-    }
-    return null;
-  }
-}
-const used = {};
-// Next photo for a key (cycles through its Commons files), else the drawn fallback.
-async function picture(key) {
-  const list = COMMONS[key] || [];
-  if (list.length) {
-    const i = used[key] = ((used[key] ?? -1) + 1) % list.length;
-    const buf = await download(list[i]);
-    if (buf) return buf;
-  }
-  return fs.readFileSync(path.join(IMG, 'fallback', `${key}.jpg`));
-}
-const store = async (key, folder) => saveBuffer(await picture(key), folder);
+const store = (key, folder) => saveBuffer(fs.readFileSync(path.join(IMG, 'photos', `${key}.jpg`)), folder);
 
 // Removes all demo/user data. Species and schema_migrations stay.
 async function wipe() {
@@ -95,12 +45,12 @@ const ANIMALS = [ // tag, species, breed, sex, age, purpose, status, public, wei
   ['G-410', 'goat', 'Говь', 'Doe', [4, 'm'], 'Cashmere', 'healthy', false, [['Jun', 8], ['Sep', 19]]],
 ];
 const PRODUCTS = [ // herder, name, category, species, price, unit, qty, description, pickup, delivery, pictures (first = cover)
-  ['batbayar', 'Аарц, ааруул', 'dairy', 'cattle', 18000, '500 г', 40, 'Наранд хатаасан үхрийн сүүний ааруул, чихэргүй.', true, true, ['aaruul', 'cattle', 'milk']],
-  ['ganbold', 'Шинэ үнээний сүү', 'dairy', 'cattle', 3500, '1 л', 120, 'Үүрээр саасан. Зөвхөн Мөрөнд очиж авна.', true, false, ['milk', 'cattle']],
-  ['batbayar', 'Хонины мах, хагас гулууз', 'meat', 'sheep', 320000, '≈ 18 кг', 6, 'Намрын тарган хонь.', true, true, ['mutton', 'mutton', 'sheep']],
+  ['batbayar', 'Аарц, ааруул', 'dairy', 'cattle', 18000, '500 г', 40, 'Наранд хатаасан үхрийн сүүний ааруул, чихэргүй.', true, true, ['aaruul', 'tarag', 'cattle']],
+  ['ganbold', 'Шинэ үнээний сүү', 'dairy', 'cattle', 3500, '1 л', 120, 'Үүрээр саасан. Зөвхөн Мөрөнд очиж авна.', true, false, ['milk', 'cattle2']],
+  ['batbayar', 'Хонины мах, хагас гулууз', 'meat', 'sheep', 320000, '≈ 18 кг', 6, 'Намрын тарган хонь.', true, true, ['mutton', 'sheep', 'sheep2']],
   ['oyunaa', 'Гараар самнасан ноолуур', 'cashmere', 'goat', 95000, '100 г', 25, 'Будаагүй, самнасан түүхий ноолуур.', false, true, ['cashmere', 'goat']],
   ['oyunaa', 'Хонины ноосон эсгий', 'wool', 'sheep', 45000, '1 м²', 15, 'Уламжлалт аргаар хийсэн байгалийн саарал эсгий.', true, true, ['felt', 'sheep']],
-  ['ganbold', 'Хатаасан сарлагийн тараг', 'dairy', 'cattle', 14000, '400 г', 30, 'Исгэлэн, хатуувтар, бага багаар хийдэг.', false, true, ['tarag', 'aaruul', 'cattle']],
+  ['ganbold', 'Хатаасан сарлагийн тараг', 'dairy', 'cattle', 14000, '400 г', 30, 'Исгэлэн, хатуувтар, бага багаар хийдэг.', false, true, ['tarag', 'aaruul', 'cattle2']],
   ['oyunaa', 'Шинэ ингэний сүү', 'dairy', 'camel', 9000, '1 л', 20, 'Хос бөхт ингэний сүү, өглөө бүр саадаг.', true, false, ['camelmilk', 'camel']],
   ['batbayar', 'Адууны мах, 5 кг', 'meat', 'horse', 60000, '5 кг', 10, 'Намрын тарган адуу, тэр өдөртөө савласан.', true, true, ['horsemeat', 'horse']],
   ['ganbold', 'Үхрийн мах, 5 кг', 'meat', 'cattle', 70000, '5 кг', 12, 'Бэлчээрийн сарлагийн мах.', true, false, ['beef', 'cattle']],
@@ -112,15 +62,19 @@ async function main() {
   await wipe();
   const pw = await hashPassword(env.seedPassword);
 
-  // Pictures are prepared before the transaction (downloads can be slow); files are written to back/uploads/.
-  console.log(offline ? 'Preparing pictures (offline: drawn pictures)...' : 'Preparing pictures (Wikimedia Commons, drawn pictures if offline)...');
+  // Files are written to the photo storage before the transaction.
   const avatars = {};
   for (const k of ['batbayar', 'oyunaa', 'ganbold', 'customer'])
     avatars[k] = await saveBuffer(fs.readFileSync(path.join(IMG, 'avatars', `${k}.jpg`)), 'avatars');
   const productPics = [];
   for (const pr of PRODUCTS) { const urls = []; for (const key of pr[10]) urls.push(await store(key, 'products')); productPics.push(urls); }
-  const animalPics = [];
-  for (const an of ANIMALS) animalPics.push([await store(an[1], 'animals'), ...(an[7] ? [await store(an[1], 'animals')] : [])]);
+  // Two photos per kind of animal, taken in turns. The newest one is the card picture.
+  const animalPics = [], seen = {};
+  for (const an of ANIMALS) {
+    const first = (seen[an[1]] = (seen[an[1]] ?? 1) + 1) % 2 === 0, pair = [an[1], `${an[1]}2`];
+    const [older, newest] = first ? [pair[1], pair[0]] : pair;
+    animalPics.push(an[7] ? [await store(older, 'animals'), await store(newest, 'animals')] : [await store(newest, 'animals')]);
+  }
 
   await tx(async (c) => {
     const ids = {};

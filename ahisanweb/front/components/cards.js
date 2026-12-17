@@ -1,75 +1,73 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
-import { fmt, ageText } from '@/lib/format';
-import { Photo, Pill } from '@/components/ui';
+import { useEffect, useRef, useState } from 'react';
+import { fmt } from '@/lib/format';
+import { Photo } from '@/components/ui';
+import { Avatar } from '@/components/Avatar';
+import Icon from '@/components/Icon';
 import FavoriteButton from '@/components/FavoriteButton';
-import { useCart } from '@/lib/cart';
+import { cartItem, useCart } from '@/lib/cart';
+import { coverFor } from '@/lib/catalog';
 import { SPECIES } from '@/lib/species';
 
-export const CATEGORY_MN = { dairy: 'Сүүн бүтээгдэхүүн', meat: 'Мах', wool: 'Ноос', cashmere: 'Ноолуур', other: 'Бусад' };
+export { CATEGORY_MN } from '@/lib/catalog';
 
-// Photo fills the top of the card edge to edge; the heart and the quick "add to cart" sit outside the link.
-export function ProductCard({ p }) {
+function AddToCart({ p }) {
   const cart = useCart();
   const [added, setAdded] = useState(false);
-  const soldOut = !(p.quantity_available > 0);
-  // Same shape the product page stores, so the cart can check pickup / delivery.
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  if (!(p.quantity_available > 0)) return null;
   const add = () => {
-    cart?.add({ id: p.id, name: p.name, price_mnt: p.price_mnt, unit: p.unit, herder_name: p.herder_name, pickup: p.pickup_available, delivery: p.delivery_available }, 1);
-    setAdded(true); setTimeout(() => setAdded(false), 1400);
+    cart.add(cartItem(p), 1);
+    setAdded(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setAdded(false), 1400);
   };
   return (
-    <div className="pcard">
-      <FavoriteButton kind="product" id={p.id} name={p.name} />
-      <Link className="pmedia" href={`/shop/products/${p.id}`} tabIndex={-1} aria-hidden="true">
-        <Photo label={p.name} ratio="4/3" src={p.image_url} code={p.species_code} />
-        <span className="chip">{CATEGORY_MN[p.category] || p.category}</span>
-        {!soldOut && p.quantity_available <= 5 && <span className="chip hot">Ердөө {p.quantity_available} үлдсэн</span>}
-        {p.image_count > 1 && <span className="chip cnt" title={`${p.image_count} зураг`}>📷 {p.image_count}</span>}
-      </Link>
-      <div className="pbody">
-        <Link href={`/shop/products/${p.id}`} className="ptitle"><h3>{p.name}</h3></Link>
-        <div className="pmeta">{p.herder_name} · {p.province}</div>
-        <div className="pbuy">
-          <div className="price">{fmt(p.price_mnt)}<span> / {p.unit}</span></div>
-          {cart && (
-            <button type="button" className={`addbtn${added ? ' done' : ''}`} onClick={add} disabled={soldOut} aria-label={`${p.name} сагсанд нэмэх`}>
-              {soldOut ? 'Дууссан' : added ? '✓ Нэмэгдлээ' : '+ Сагс'}
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
+    <button type="button" className={`quick-add${added ? ' done' : ''}`} onClick={add} aria-label={`${p.name}: сагсанд нэмэх`}>
+      <Icon name={added ? 'check' : 'add'} size={22} />
+      <span className="sr-only" role="status">{added ? 'Сагсанд нэмлээ' : ''}</span>
+    </button>
   );
 }
 
-export const HerderCard = ({ h, extra }) => (
-  <div className="pcard">
-    <FavoriteButton kind="herder" id={h.id} name={h.display_name} />
-    <Link className="pmedia" href={`/shop/herders/${h.slug}`} tabIndex={-1} aria-hidden="true">
-      <Photo label={h.display_name} ratio="16/10" src={h.photo_url} />
-      {h.rating && <span className="chip star">★ {h.rating}</span>}
-    </Link>
-    <Link className="pbody" href={`/shop/herders/${h.slug}`}>
-      <h3>{h.display_name}</h3>
-      <div className="pmeta">{h.province}{h.soum ? ` · ${h.soum}` : ''}</div>
-      {extra && <div className="pmeta">{extra}</div>}
-      {h.has_vet_records && <div><Pill k="ver">Малын эмчийн бүртгэлтэй</Pill></div>}
-    </Link>
-  </div>
-);
+// The photo and the name are one link; the heart and the add button sit on top of it.
+export function ProductCard({ p }) {
+  const left = p.quantity_available;
+  return (
+    <article className="item">
+      <Link href={`/shop/products/${p.id}`} className="item-link">
+        <span className="item-photo">
+          <Photo label={p.name} ratio="css" src={p.image_url} code={p.species_code} />
+          {left < 1 ? <span className="flag muted">Дууссан</span> : left <= 5 && <span className="flag">{left} үлдсэн</span>}
+        </span>
+        <h3>{p.name}</h3>
+        <span className="item-meta">{p.herder_name} · {p.province}</span>
+        <span className="item-price">{fmt(p.price_mnt)}<small> / {p.unit}</small></span>
+      </Link>
+      <div className="item-tools"><FavoriteButton kind="product" id={p.id} name={p.name} /><AddToCart p={p} /></div>
+    </article>
+  );
+}
 
-export const LiveCard = ({ a }) => (
-  <Link className="pcard live" href={`/shop/animals/${a.id}`}>
-    <div className="pmedia">
-      <Photo label={a.tag} ratio="4/3" src={a.photo_url} code={a.species_code} />
-      <span className="chip gold">Амьд мал</span>
-    </div>
-    <div className="pbody">
-      <h3>{a.breed} {SPECIES[a.species_code]?.mn.toLowerCase()} · {a.tag}</h3>
-      <div className="pmeta">{ageText(a.age_months)} · {Number(a.latest_weight_kg)} кг · {a.herder_name}</div>
-      <span className="go">Бүртгэл үзэх →</span>
-    </div>
-  </Link>
-);
+export function HerderCard({ h }) {
+  const place = [h.province, h.soum].filter(Boolean).join(', ');
+  return (
+    <article className="herder">
+      <Link href={`/shop/herders/${h.slug}`} className="herder-link">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="herder-cover" src={coverFor(h.slug)} alt="" loading="lazy" width="1600" height="560" />
+        <Avatar src={h.photo_url} name={h.display_name} size={72} />
+        <h3>{h.display_name}{h.has_vet_records && <Icon name="verified_fill" size={20} className="vet" />}</h3>
+        <span className="item-meta"><Icon name="location_on" size={18} />{place}</span>
+        {h.species?.length > 0 && <span className="herder-herd">{h.species.map((c) => SPECIES[c]?.mn).join(', ')}</span>}
+        <span className="herder-foot">
+          {h.rating ? <span><Icon name="star_fill" size={18} className="star" />{h.rating}<small> · {h.review_count} үнэлгээ</small></span> : <small>Үнэлгээ хараахан алга</small>}
+          {h.product_count != null && <small>{h.product_count} бүтээгдэхүүн</small>}
+        </span>
+      </Link>
+      <FavoriteButton kind="herder" id={h.id} name={h.display_name} />
+    </article>
+  );
+}

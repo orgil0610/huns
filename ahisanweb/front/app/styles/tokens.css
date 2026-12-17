@@ -1,0 +1,51 @@
+/* Order of power: a later layer wins over an earlier one, however long its selectors are.
+   legacy = globals.css, the older styles that the herder pages still use. */
+@layer legacy, tokens, base, components, shop;
+
+@layer tokens {
+  /* A new look starts here: lightness, chroma and hue of the brand colour. */
+  :root, .theme-customer { --brand-l: 46%; --brand-c: .14; --brand-h: 32; }
+  .theme-herder { --brand-l: 46%; --brand-c: .085; --brand-h: 160; }
+
+  :root, .theme-customer, .theme-herder {
+    color-scheme: light;
+    --brand: oklch(var(--brand-l) var(--brand-c) var(--brand-h));
+    --brand-strong: oklch(calc(var(--brand-l) - 8%) var(--brand-c) var(--brand-h));
+    --brand-soft: oklch(96.5% .012 var(--brand-h));
+    --brand-line: oklch(86% .05 var(--brand-h));
+    --on-brand: oklch(99% .005 80);
+
+    --page: oklch(98.6% .004 80);
+    --surface: oklch(100% 0 0);
+    --sunken: oklch(96.4% .006 75);
+    --line: oklch(91% .007 70);
+    --line-strong: oklch(80% .012 60);
+    --ink: oklch(25% .02 45);
+    --ink-soft: oklch(48% .018 50);
+
+    --good: oklch(43% .09 155);      --good-soft: oklch(95% .035 155);
+    --caution: oklch(47% .095 65);   --caution-soft: oklch(95% .05 85);
+    --danger: oklch(46% .15 28);     --danger-soft: oklch(95% .03 25);
+    --info: oklch(42% .06 225);      --info-soft: oklch(95% .02 225);
+    --star: oklch(74% .15 75);
+
+    --s1: 2px; --s2: 4px; --s3: 8px; --s4: 12px; --s5: 16px; --s6: 24px; --s7: 32px; --s8: 48px; --s9: 64px;
+    --radius-s: 8px; --radius-m: 12px; --radius-l: 16px; --radius-round: 999px;
+    --text-xs: .8125rem; --text-s: .9375rem; --text-m: 1rem; --text-l: 1.125rem; --text-xl: 1.375rem;
+    --text-2xl: clamp(1.375rem, 1.2rem + .7vw, 1.75rem); --text-3xl: clamp(1.75rem, 1.4rem + 1.4vw, 2.375rem);
+    --text-hero: clamp(2.25rem, 1.3rem + 3.6vw, 4rem);
+    --lift: 0 2px 4px oklch(25% .02 45 / .05), 0 12px 28px oklch(25% .02 45 / .1);
+    --fast: 140ms; --slow: 320ms; --ease: cubic-bezier(.2, .7, .2, 1);
+
+    /* Names the older styles read. They now follow the tokens above. */
+    --p: var(--brand); --dark: var(--ink); --soft: var(--brand-soft); --accent: var(--brand);
+    --bg: var(--page); --card: var(--surface); --mute: var(--ink-soft); --sand: var(--sunken); --r: var(--radius-l);
+    --ok: var(--good-soft); --okink: var(--good); --warn: var(--caution-soft); --warnink: var(--caution); --bad: var(--danger-soft); --badink: var(--danger);
+    --ver: var(--info-soft); --verink: var(--info); --goldsoft: var(--caution-soft); --goldink: var(--caution);
+    --shadow: none; --shadow-lg: var(--lift);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root, .theme-customer, .theme-herder { --fast: 0ms; --slow: 0ms; }
+  }
+}

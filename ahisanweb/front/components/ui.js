@@ -7,10 +7,11 @@ export const Pill = ({ k = '', children }) => <span className={`pill ${k}`}>{chi
 
 // Photo with a soft placeholder when there is no picture (or it fails to load).
 // Give either a fixed height (h) or an aspect ratio (ratio="4/3") so the image fills the card edge to edge.
+// ratio="css": the stylesheet decides, so a card can change shape with the width of the page.
 export function Photo({ label, h, ratio, src, code, className = '' }) {
   const [broken, setBroken] = useState(false);
   const url = assetUrl(src);
-  const style = ratio ? { aspectRatio: ratio } : { height: h ?? 140 };
+  const style = ratio === 'css' ? {} : ratio ? { aspectRatio: ratio } : { height: h ?? 140 };
   if (url && !broken) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img className={`photo ${className}`} src={url} alt={label} style={style} loading="lazy" onError={() => setBroken(true)} />;
