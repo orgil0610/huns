@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useRouteParam } from '@/lib/useRouteParams';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { ageText, date, VSTATUS } from '@/lib/format';
@@ -8,7 +8,7 @@ import { Loading, ErrorBox, Photo, Pill, Tick } from '@/components/ui';
 import { sexMn } from '@/components/AnimalCard';
 
 export default function PublicAnimal() {
-  const { id } = useParams();
+  const id = useRouteParam('id');
   const { data, error, loading, reload } = useApi(() => api.animal(id), [id]);
   if (loading) return <Loading />;
   if (error) return <ErrorBox error={error} onRetry={reload} />;

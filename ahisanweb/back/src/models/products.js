@@ -1,4 +1,6 @@
 const { query, tx } = require('../config/db');
+const herders = require('./herders');
+const { bad } = require('../utils/httpError');
 
 // Cover = the first photo (lowest position). Older rows may still only have products.image_url.
 const COVER = `COALESCE((SELECT pi.url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.position, pi.created_at LIMIT 1), p.image_url)`;
@@ -11,6 +13,7 @@ const IMAGES = `COALESCE((SELECT json_agg(json_build_object('id', pi.id, 'url', 
   FROM product_images pi WHERE pi.product_id = p.id), '[]'::json) AS images`;
 
 exports.MAX_IMAGES = 8;
+exports.CARD = { COLS, JOIN }; // the fields every product card needs
 
 exports.list = async (f) => {
   const p = [], w = ['p.is_active'];
@@ -23,7 +26,7 @@ exports.list = async (f) => {
   if (f.inStock === 'true') w.push('p.quantity_available > 0');
   if (f.q) add('p.name ILIKE ?', `%${f.q.replace(/[%_\\]/g, '\\$&')}%`);
   const order = f.sort === 'price_asc' ? 'p.price_mnt ASC' : 'p.created_at DESC';
-  return (await query(`SELECT ${COLS} ${JOIN} WHERE ${w.join(' AND ')} ORDER BY ${order}`, p)).rows;
+  return (await query(`SELECT ${COLS} ${JOIN} WHERE ${w.join(' AND ')} ORDER BY ${order}, p.id LIMIT 200`, p)).rows;
 };
 
 // Product page: all photos in order, cover first.
@@ -33,6 +36,9 @@ exports.listForHerder = async (herderId) =>
 
 // Product and its photos are saved together: if one fails, nothing is kept.
 exports.create = async (herderId, f, imageUrls = []) => tx(async (c) => {
+  await herders.lock(c, herderId);
+  const n = (await c.query('SELECT count(*)::int AS n FROM products WHERE herder_id = $1', [herderId])).rows[0].n;
+  if (n >= herders.MAX.products) throw bad(`Нэг малчин ${herders.MAX.products} хүртэл бүтээгдэхүүн зарлана.`);
   const row = (await c.query(
     `INSERT INTO products (herder_id, species_code, name, category, description, price_mnt, unit, quantity_available,
       produced_on, pickup_available, delivery_available)
@@ -66,7 +72,9 @@ exports.remove = async (id, herderId) => tx(async (c) => {
 
 // New photos go after the existing ones.
 exports.addImages = async (id, urls) => tx(async (c) => {
-  const start = (await c.query('SELECT COALESCE(max(position) + 1, 0)::int AS n FROM product_images WHERE product_id = $1', [id])).rows[0].n;
+  await c.query('SELECT 1 FROM products WHERE id = $1 FOR UPDATE', [id]); // counts parallel uploads one after another
+  const { start, n } = (await c.query('SELECT COALESCE(max(position) + 1, 0)::int AS start, count(*)::int AS n FROM product_images WHERE product_id = $1', [id])).rows[0];
+  if (n + urls.length > exports.MAX_IMAGES) throw bad(`Нэг бүтээгдэхүүнд хамгийн ихдээ ${exports.MAX_IMAGES} зураг оруулна.`);
   const out = [];
   for (const [i, url] of urls.entries())
     out.push((await c.query('INSERT INTO product_images (product_id, url, position) VALUES ($1,$2,$3) RETURNING id, url', [id, url, start + i])).rows[0]);

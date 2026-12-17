@@ -1,0 +1,42 @@
+// One Worker: static site (front/out) + Express API (back/src) on one address, so no CORS is needed.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "malkhuu",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // One copy of the driver for both folders: back/src/config/db.js sets its date handling on it.
+  // iconv-lite: the old version inside Express 4 breaks when bundled for Workers.
+  "alias": { "pg": "../back/node_modules/pg", "iconv-lite": "./node_modules/iconv-lite" },
+
+  // The only place with the public address. New name: change it here and deploy again.
+  "routes": [{ "pattern": "malkhuu.tanks4.fun", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+
+  // The API makes several database calls per request, so it runs next to the database (Neon, Singapore).
+  // Pages still come from the Cloudflare location nearest to the visitor.
+  "placement": { "region": "aws:ap-southeast-1" },
+
+  "assets": {
+    "directory": "../front/out",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/uploads/*"]
+  },
+
+  "vars": { "NODE_ENV": "production", "JWT_EXPIRES_IN": "7d" },
+  // Secret: JWT_SECRET. Locally in .dev.vars, online with `wrangler secret put JWT_SECRET`.
+
+  // Locally: CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=postgresql://USER:PASSWORD@localhost:5432/malchin_market
+  "hyperdrive": [
+    { "binding": "HYPERDRIVE", "id": "6132730b34f44b7da6afb11ab17b3fb6" }
+  ],
+  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "malkhuu-photos" }],
+  // Counted per Cloudflare location. AUTH: sign-in and sign-up tries per visitor and per email.
+  // WRITE: everything a signed-in user saves.
+  "ratelimits": [
+    { "name": "AUTH_LIMIT", "namespace_id": "4401", "simple": { "limit": 10, "period": 60 } },
+    { "name": "WRITE_LIMIT", "namespace_id": "4402", "simple": { "limit": 60, "period": 60 } }
+  ]
+}

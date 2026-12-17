@@ -35,7 +35,7 @@ exports.products = async (req, res) => {
   res.json({ products: await products.list({
     category: pick(q, 'category', ['dairy', 'meat', 'wool', 'cashmere', 'other']), species: pick(q, 'species', codes),
         // A half-typed or zero price filter is ignored instead of failing the whole page.
-    herder: q.herder, province: q.province, maxPrice: /^\d+$/.test(q.maxPrice || '') && Number(q.maxPrice) > 0 ? Number(q.maxPrice) : undefined,
+    herder: q.herder, province: q.province, maxPrice: /^\d+$/.test(q.maxPrice || '') && Number(q.maxPrice) > 0 ? Math.min(Number(q.maxPrice), 2147483647) : undefined,
     inStock: q.inStock, q: q.q ? v.str(q.q, 'q', { max: 60 }) : undefined, sort: pick(q, 'sort', ['newest', 'price_asc']) }) });
 };
 exports.product = async (req, res) => {

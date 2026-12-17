@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { useRouteParam } from '@/lib/useRouteParams';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
@@ -11,7 +12,7 @@ import { CATEGORY_MN } from '@/components/cards';
 import ProductGallery from '@/components/ProductGallery';
 
 export default function ProductPage() {
-  const { id } = useParams();
+  const id = useRouteParam('id');
   const router = useRouter();
   const cart = useCart();
   const { data, error, loading, reload } = useApi(() => api.product(id), [id]);

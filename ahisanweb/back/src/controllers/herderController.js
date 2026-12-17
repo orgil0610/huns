@@ -7,7 +7,7 @@ const insights = require('../models/insights');
 const orderService = require('../services/orderService');
 const { notFound, bad, HttpError } = require('../utils/httpError');
 const v = require('../utils/validate');
-const { saveImage, removeImage } = require('../utils/upload');
+const { saveImage, removeImage, removeImages } = require('../utils/upload');
 
 const codes = ['horse', 'cattle', 'camel', 'sheep', 'goat'];
 const own = async (req) => {
@@ -70,20 +70,20 @@ exports.addPhoto = async (req, res) => {
   const takenOn = v.date(b.takenOn, 'takenOn', { optional: true }) || new Date().toISOString().slice(0, 10);
   const caption = v.str(b.caption, 'caption', { optional: true, max: 200 });
   let url;
-  if (b.dataUrl) url = saveImage(b.dataUrl, 'animals');
+  if (b.dataUrl) url = await saveImage(b.dataUrl, 'animals');
   else {
     url = v.str(b.url, 'url', { max: 500 });
     if (!/^https?:\/\//i.test(url)) throw bad('Зургийн холбоос http:// эсвэл https://-ээр эхлэх ёстой.');
   }
   try {
     res.status(201).json({ photo: await animals.addPhoto(id, { url, takenOn, caption }) });
-  } catch (e) { removeImage(url); throw e; } // do not keep a file nobody points to
+  } catch (e) { await removeImage(url); throw e; } // do not keep a file nobody points to
 };
 exports.deletePhoto = async (req, res) => {
   const id = await own(req);
   const r = await animals.deletePhoto(id, v.uuid(req.params.photoId, 'photoId'));
   if (!r) throw notFound('Зураг олдсонгүй.');
-  removeImage(r.url);
+  await removeImage(r.url);
   res.status(204).end();
 };
 
@@ -120,21 +120,21 @@ exports.completeVaccination = async (req, res) => {
 exports.listProducts = async (req, res) => res.json({ products: await products.listForHerder(req.user.id) });
 // Photos arrive as a list: uploaded images (data URLs) or web links. The first one becomes the cover.
 // Files are written first; if anything later fails they are removed again so no orphan files stay behind.
-function saveProductImages(list, already = 0) {
+async function saveProductImages(list, already = 0) {
   if (list === undefined || list === null) return [];
   if (!Array.isArray(list)) throw bad('images жагсаалт байх ёстой.');
   if (already + list.length > products.MAX_IMAGES) throw bad(`Нэг бүтээгдэхүүнд хамгийн ихдээ ${products.MAX_IMAGES} зураг оруулна.`);
   const saved = [];
   try {
     for (const item of list) {
-      if (typeof item === 'string' && item.startsWith('data:')) saved.push(saveImage(item, 'products'));
+      if (typeof item === 'string' && item.startsWith('data:')) saved.push(await saveImage(item, 'products'));
       else {
         const url = v.str(item, 'images', { max: 500 });
         if (!/^https?:\/\//i.test(url)) throw bad('Зургийн холбоос http:// эсвэл https://-ээр эхлэх ёстой.');
         saved.push(url);
       }
     }
-  } catch (e) { saved.forEach(removeImage); throw e; }
+  } catch (e) { await removeImages(saved); throw e; }
   return saved;
 }
 const ownProduct = async (req) => {
@@ -153,32 +153,32 @@ exports.createProduct = async (req, res) => {
     deliveryAvailable: v.bool(b.deliveryAvailable, 'deliveryAvailable', { optional: true }) ?? false };
   if (!f.pickupAvailable && !f.deliveryAvailable) throw bad('Очиж авах эсвэл хүргэлтийн аль нэгийг сонгоно уу.');
   const list = b.images ?? (b.imageUrl ? [b.imageUrl] : []); // imageUrl: older clients sent one link
-  const urls = saveProductImages(list);
+  const urls = await saveProductImages(list);
   try {
     const r = await products.create(req.user.id, f, urls);
     res.status(201).json({ id: r.id });
-  } catch (e) { urls.forEach(removeImage); throw e; }
+  } catch (e) { await removeImages(urls); throw e; }
 };
 exports.deleteProduct = async (req, res) => {
   const urls = await products.remove(v.uuid(req.params.id), req.user.id);
   if (!urls) throw notFound('Бүтээгдэхүүн олдсонгүй.');
-  urls.forEach(removeImage);
+  await removeImages(urls);
   res.status(204).end();
 };
 exports.addProductImages = async (req, res) => {
   const id = await ownProduct(req);
   const list = req.body?.images;
   if (!Array.isArray(list) || list.length < 1) throw bad('Дор хаяж нэг зураг сонгоно уу.');
-  const urls = saveProductImages(list, await products.imageCount(id));
+  const urls = await saveProductImages(list, await products.imageCount(id));
   try {
     res.status(201).json({ images: await products.addImages(id, urls) });
-  } catch (e) { urls.forEach(removeImage); throw e; }
+  } catch (e) { await removeImages(urls); throw e; }
 };
 exports.deleteProductImage = async (req, res) => {
   const id = await ownProduct(req);
   const r = await products.deleteImage(id, v.uuid(req.params.imageId, 'imageId'));
   if (!r) throw notFound('Зураг олдсонгүй.');
-  removeImage(r.url);
+  await removeImage(r.url);
   res.status(204).end();
 };
 exports.setProductCover = async (req, res) => {

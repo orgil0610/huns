@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useRouteParam } from '@/lib/useRouteParams';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
@@ -15,7 +15,7 @@ const VST_MN = { done: ['Хийсэн', 'ok'], upcoming: ['Удахгүй', 'war
 const VAX_MN = { up_to_date: 'Вакцин хийгдсэн', upcoming: 'Вакцин удахгүй', overdue: 'Вакцин хоцорсон', no_record: 'Вакцины бүртгэлгүй' };
 
 export default function AnimalDetail() {
-  const { id } = useParams();
+  const id = useRouteParam('id');
   const { data, error, loading, reload } = useApi(() => api.herderAnimal(id), [id]);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');

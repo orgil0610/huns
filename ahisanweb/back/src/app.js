@@ -5,7 +5,9 @@ const env = require('./config/env');
 const { query } = require('./config/db');
 const routes = require('./routes');
 const { notFound, errorHandler } = require('./middleware/error');
-const { UPLOAD_ROOT } = require('./utils/upload');
+const { platform } = require('./platform');
+const { auth, requireRole } = require('./middleware/auth');
+const { limitWrites } = require('./middleware/rateLimit');
 
 const app = express();
 app.disable('x-powered-by');
@@ -20,15 +22,21 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
 }));
 
-// Photo uploads carry the image inside JSON, so that one route gets a larger body limit.
+// Photo uploads carry the image inside JSON, so those routes get a larger body limit.
+// Signed-in users only, and checked before the body is read: a stranger must not make the server read megabytes.
+app.use('/api/herder', requireRole('herder'), limitWrites);
+app.use('/api/auth/me', auth, limitWrites);
 app.use('/api/herder/animals/:id/photos', express.json({ limit: '9mb' }));
 app.use('/api/auth/me/avatar', express.json({ limit: '9mb' }));
-// A new product can carry up to 8 photos (each is shrunk in the browser first, max 6 MB each here).
-app.use('/api/herder/products', express.json({ limit: '60mb' }));
+// A new product can carry up to 8 photos. The browser shrinks each to a few hundred KB first.
+app.use('/api/herder/products', express.json({ limit: '12mb' }));
 app.use(express.json({ limit: '100kb' }));
 
 // Uploaded photos (see utils/upload.js). Long cache: every file has a unique random name.
-app.use('/uploads', express.static(UPLOAD_ROOT, { maxAge: '30d', immutable: true, fallthrough: false }));
+// On Cloudflare the Worker answers /uploads/... from R2 before Express is asked.
+if (platform().servesUploads) {
+  app.use('/uploads', express.static(platform().UPLOAD_ROOT, { maxAge: '30d', immutable: true, fallthrough: false }));
+}
 
 app.get('/api/health', async (_req, res) => {
   try { await query('SELECT 1'); res.json({ ok: true }); } catch { res.status(503).json({ ok: false, error: 'Database is not reachable.' }); }

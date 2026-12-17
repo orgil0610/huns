@@ -8,7 +8,8 @@ exports.checkout = async (req, res) => {
   const b = req.body || {};
   if (!Array.isArray(b.items) || b.items.length < 1 || b.items.length > 50) throw bad('Сагсанд 1-50 бүтээгдэхүүн байх ёстой.');
   const items = b.items.map((i) => ({ productId: v.uuid(i?.productId, 'productId'), quantity: v.int(i?.quantity, 'quantity', { min: 1, max: 10000 }) }));
-  const created = await orderService.checkout(req.user.id, items, v.oneOf(b.fulfilment, 'fulfilment', ['pickup', 'delivery']));
+  const key = b.checkoutKey === undefined ? null : v.uuid(b.checkoutKey, 'checkoutKey');
+  const created = await orderService.checkout(req.user.id, items, v.oneOf(b.fulfilment, 'fulfilment', ['pickup', 'delivery']), key);
   res.status(201).json({ orders: created, note: 'Payment is not connected yet. The herder confirms payment directly.' });
 };
 exports.listOrders = async (req, res) => res.json({ orders: await orders.listForCustomer(req.user.id) });

@@ -1,4 +1,6 @@
 const { query, tx } = require('../config/db');
+const herders = require('./herders');
+const { bad } = require('../utils/httpError');
 
 const LIST_COLS = `a.id, a.tag, a.species_code, a.breed, a.sex, a.purpose, a.birth_date, a.age_months, a.is_young,
   a.status, a.is_public, a.latest_weight_kg, a.vaccination_status, a.vet_verified, a.next_due_on, a.last_vaccinated_on, a.registered_at,
@@ -33,7 +35,7 @@ exports.listPublic = async (f) => {
   if (f.herder) { p.push(f.herder); w.push(`h.slug = $${p.length}`); }
   return (await query(`SELECT ${LIST_COLS}, h.slug AS herder_slug, h.display_name AS herder_name, h.province AS herder_province
     FROM animal_overview a JOIN herder_profiles h ON h.user_id = a.herder_id
-    WHERE ${w.join(' AND ')} ORDER BY a.registered_at DESC`, p)).rows;
+    WHERE ${w.join(' AND ')} ORDER BY a.registered_at DESC, a.id LIMIT 200`, p)).rows;
 };
 
 // scope = { herderId } for the owner, or { publicOnly: true } for customers.
@@ -50,11 +52,15 @@ exports.getDetail = async (id, scope) => {
       CASE WHEN administered_on IS NOT NULL THEN 'done' WHEN due_on < current_date THEN 'overdue' ELSE 'upcoming' END AS status
       FROM vaccinations WHERE animal_id = $1 ORDER BY COALESCE(administered_on, due_on) DESC`, [id]),
   ]);
+  if (!scope.herderId) delete a.care_notes; // the herder's private notes are not for customers
   return { ...a, weights: weights.rows, photos: photos.rows, vaccinations: vax.rows };
 };
 
 // Registering an animal and its first weight must succeed or fail together.
 exports.create = (herderId, a) => tx(async (c) => {
+  await herders.lock(c, herderId);
+  const n = (await c.query('SELECT count(*)::int AS n FROM animals WHERE herder_id = $1', [herderId])).rows[0].n;
+  if (n >= herders.MAX.animals) throw bad(`Нэг малчин ${herders.MAX.animals} хүртэл мал бүртгэнэ.`);
   const row = (await c.query(
     `INSERT INTO animals (herder_id, tag, species_code, breed, sex, purpose, birth_date, care_notes, production_note)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
@@ -78,9 +84,13 @@ exports.addWeight = async (animalId, w) => (await query(
    ON CONFLICT (animal_id, recorded_on) DO UPDATE SET weight_kg = EXCLUDED.weight_kg RETURNING *`,
   [animalId, w.recordedOn, w.weightKg])).rows[0];
 
-exports.addPhoto = async (animalId, p) => (await query(
-  'INSERT INTO animal_photos (animal_id, url, taken_on, caption) VALUES ($1,$2,$3,$4) RETURNING *',
-  [animalId, p.url, p.takenOn, p.caption])).rows[0];
+exports.addPhoto = (animalId, p) => tx(async (c) => {
+  await c.query('SELECT 1 FROM animals WHERE id = $1 FOR UPDATE', [animalId]);
+  const n = (await c.query('SELECT count(*)::int AS n FROM animal_photos WHERE animal_id = $1', [animalId])).rows[0].n;
+  if (n >= herders.MAX.photosPerAnimal) throw bad(`Нэг малд ${herders.MAX.photosPerAnimal} хүртэл зураг хадгална. Хуучнаасаа устгана уу.`);
+  return (await c.query('INSERT INTO animal_photos (animal_id, url, taken_on, caption) VALUES ($1,$2,$3,$4) RETURNING *',
+    [animalId, p.url, p.takenOn, p.caption])).rows[0];
+});
 
 // Returns the deleted row so the controller can remove an uploaded file from disk.
 exports.deletePhoto = async (animalId, photoId) => (await query(

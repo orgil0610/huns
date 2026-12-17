@@ -1,15 +1,15 @@
 const router = require('express').Router();
 const ah = require('../utils/asyncHandler');
 const { auth, requireRole } = require('../middleware/auth');
-const limit = require('../middleware/rateLimit');
+const { limitLogin, limitRegister, limitWrites } = require('../middleware/rateLimit');
 const A = require('../controllers/authController');
 const P = require('../controllers/publicController');
 const H = require('../controllers/herderController');
 const C = require('../controllers/customerController');
 
 // Auth
-router.post('/auth/register', limit(), ah(A.register));
-router.post('/auth/login', limit(), ah(A.login));
+router.post('/auth/register', limitRegister, ah(A.register));
+router.post('/auth/login', limitLogin, ah(A.login));
 router.get('/auth/me', auth, ah(A.me));
 router.put('/auth/me/avatar', auth, ah(A.setAvatar));     // profile picture, herder or customer
 router.delete('/auth/me/avatar', auth, ah(A.removeAvatar));
@@ -53,7 +53,7 @@ router.put('/herder/herd-counts/:species', h, ah(H.setHerdCount));
 router.put('/herder/herd-yearly', h, ah(H.setYearly));
 
 // Customer area
-const c = requireRole('customer');
+const c = [...requireRole('customer'), limitWrites];
 router.post('/orders', c, ah(C.checkout));
 router.get('/orders', c, ah(C.listOrders));
 router.get('/favorites', c, ah(C.listFavorites));

@@ -9,7 +9,8 @@ const path = require('path');
 const { pool, tx } = require('../../config/db');
 const env = require('../../config/env');
 const { hashPassword } = require('../../utils/password');
-const { saveBuffer, isImage, UPLOAD_ROOT } = require('../../utils/upload');
+const { saveBuffer, isImage } = require('../../utils/upload');
+const { platform } = require('../../platform');
 
 const IMG = path.join(__dirname, 'images');
 const CACHE = path.join(IMG, 'cache');
@@ -67,8 +68,7 @@ const store = async (key, folder) => saveBuffer(await picture(key), folder);
 async function wipe() {
   await pool.query(`TRUNCATE users, herder_profiles, herd_counts, herd_yearly, animals, animal_weights, animal_photos,
     vaccinations, products, product_images, orders, order_items, favorites, favorite_products, reviews RESTART IDENTITY CASCADE`);
-  for (const folder of ['animals', 'products', 'avatars'])
-    fs.rmSync(path.join(UPLOAD_ROOT, folder), { recursive: true, force: true });
+  for (const folder of ['animals', 'products', 'avatars']) await platform().removeFolder(folder);
 }
 
 const ago = (n, unit) => { const d = new Date(); unit === 'y' ? d.setFullYear(d.getFullYear() - n) : d.setMonth(d.getMonth() - n); return d.toISOString().slice(0, 10); };
@@ -116,7 +116,7 @@ async function main() {
   console.log(offline ? 'Preparing pictures (offline: drawn pictures)...' : 'Preparing pictures (Wikimedia Commons, drawn pictures if offline)...');
   const avatars = {};
   for (const k of ['batbayar', 'oyunaa', 'ganbold', 'customer'])
-    avatars[k] = saveBuffer(fs.readFileSync(path.join(IMG, 'avatars', `${k}.jpg`)), 'avatars');
+    avatars[k] = await saveBuffer(fs.readFileSync(path.join(IMG, 'avatars', `${k}.jpg`)), 'avatars');
   const productPics = [];
   for (const pr of PRODUCTS) { const urls = []; for (const key of pr[10]) urls.push(await store(key, 'products')); productPics.push(urls); }
   const animalPics = [];

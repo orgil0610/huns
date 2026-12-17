@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useCart } from '@/lib/cart';
@@ -15,11 +15,15 @@ export default function Cart() {
   const [mode, setMode] = useState('pickup');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  // Same key while the cart is unchanged: pressing "order" again after a lost answer does not buy twice.
+  const checkoutKey = useRef(null);
+  useEffect(() => { checkoutKey.current = null; }, [items, mode]);
   if (!items.length) return <section><h1>Сагс</h1><Empty>Сагс хоосон байна. <Link href="/shop/market">Зах руу орох</Link></Empty></section>;
   const unsupported = items.filter((i) => !(mode === 'pickup' ? i.pickup : i.delivery));
   async function place() {
     setErr(''); setBusy(true);
-    try { await api.checkout(items.map((i) => ({ productId: i.id, quantity: i.quantity })), mode); clear(); router.push('/shop/orders'); }
+    checkoutKey.current ??= crypto.randomUUID?.(); // missing only on plain http addresses
+    try { await api.checkout(items.map((i) => ({ productId: i.id, quantity: i.quantity })), mode, checkoutKey.current); clear(); router.push('/shop/orders'); }
     catch (x) { setErr(x.message); setBusy(false); }
   }
   return (
