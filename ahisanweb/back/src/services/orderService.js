@@ -3,8 +3,26 @@ const { bad, HttpError } = require("../utils/httpError");
 
 const NEXT = { received: "preparing", preparing: "ready", ready: "completed" };
 
-exports.checkout = (customerId, items, fulfilment) =>
+// An order takes the stock at once and is paid later, so one customer may not hold the whole market.
+const MAX_WAITING = 10;
+
+exports.checkout = (customerId, items, fulfilment, checkoutKey = null) =>
   tx(async (c) => {
+    // One checkout at a time per customer: the checks below see every earlier order.
+    await c.query("SELECT 1 FROM users WHERE id = $1 FOR UPDATE", [customerId]);
+    if (checkoutKey) {
+      const { rows: earlier } = await c.query(
+        "SELECT id, order_no, status, total_mnt FROM orders WHERE customer_id = $1 AND checkout_key = $2 ORDER BY order_no",
+        [customerId, checkoutKey],
+      );
+      if (earlier.length) return earlier;
+    }
+    const waiting = (
+      await c.query("SELECT count(*)::int AS n FROM orders WHERE customer_id = $1 AND status = 'received'", [customerId])
+    ).rows[0].n;
+    if (waiting >= MAX_WAITING)
+      throw new HttpError(409, `Малчин хүлээж аваагүй ${waiting} захиалга байна. Түүний дараа дахин захиална уу.`);
+
     const ids = [...new Set(items.map((i) => i.productId))].sort();
     const { rows } = await c.query(
       `SELECT id, herder_id, name, price_mnt, quantity_available, pickup_available, delivery_available
@@ -41,8 +59,8 @@ exports.checkout = (customerId, items, fulfilment) =>
       const total = lines.reduce((s, l) => s + l.p.price_mnt * l.qty, 0);
       const o = (
         await c.query(
-          `INSERT INTO orders (customer_id, herder_id, fulfilment, total_mnt) VALUES ($1,$2,$3,$4) RETURNING id, order_no, status, total_mnt`,
-          [customerId, herderId, fulfilment, total],
+          `INSERT INTO orders (customer_id, herder_id, fulfilment, total_mnt, checkout_key) VALUES ($1,$2,$3,$4,$5) RETURNING id, order_no, status, total_mnt`,
+          [customerId, herderId, fulfilment, total, checkoutKey],
         )
       ).rows[0];
       for (const { p, qty } of lines) {

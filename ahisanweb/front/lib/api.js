@@ -20,7 +20,8 @@ export const getToken = () => {
 export const assetUrl = (u) => (!u ? '' : u.startsWith('/uploads/') ? `${API_ORIGIN}${u}` : u);
 
 // Clear error text instead of the browser's bare "Failed to fetch".
-const NETWORK_MSG = `Сервертэй холбогдож чадсангүй (${API_ORIGIN}). Back сервер ажиллаж байгаа эсэх (cd back && npm run dev), front/.env.local дахь NEXT_PUBLIC_API_URL зөв эсэхийг шалгана уу.`;
+const NETWORK_MSG = process.env.NODE_ENV === 'production' ? 'Сервертэй холбогдож чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.'
+  : `Сервертэй холбогдож чадсангүй (${API_ORIGIN}). Back сервер ажиллаж байгаа эсэх (cd back && npm run dev), front/.env.local дахь NEXT_PUBLIC_API_URL зөв эсэхийг шалгана уу.`;
 
 async function request(method, path, { body, query, timeout = 20000 } = {}) {
   const qs = query ? new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString() : '';
@@ -69,7 +70,7 @@ export const api = {
   products: (q) => get('/products', q),        // { category, species, herder, province, maxPrice, inStock, sort, q }
   product: (id) => get(`/products/${id}`),
   // customer
-  checkout: (items, fulfilment) => request('POST', '/orders', { body: { items, fulfilment } }),
+  checkout: (items, fulfilment, checkoutKey) => request('POST', '/orders', { body: { items, fulfilment, checkoutKey } }),
   myOrders: () => get('/orders'),
   favorites: () => get('/favorites'),
   addFavorite: (herderId) => request('PUT', `/favorites/${herderId}`),

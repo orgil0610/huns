@@ -48,16 +48,16 @@ exports.me = async (req, res) => {
 
 // Profile picture: an uploaded image (dataUrl). The old file is deleted after the new one is saved.
 exports.setAvatar = async (req, res) => {
-  const url = saveImage(req.body?.dataUrl, 'avatars');
+  const url = await saveImage(req.body?.dataUrl, 'avatars');
   let r;
-  try { r = await users.setAvatar(req.user.id, url); } catch (e) { removeImage(url); throw e; }
-  if (!r) { removeImage(url); throw notFound('Бүртгэл олдсонгүй.'); }
-  if (r.previous) removeImage(r.previous);
+  try { r = await users.setAvatar(req.user.id, url); } catch (e) { await removeImage(url); throw e; }
+  if (!r) { await removeImage(url); throw notFound('Бүртгэл олдсонгүй.'); }
+  if (r.previous) await removeImage(r.previous);
   res.json({ user: await users.findById(req.user.id) });
 };
 exports.removeAvatar = async (req, res) => {
   const r = await users.setAvatar(req.user.id, null);
   if (!r) throw notFound('Бүртгэл олдсонгүй.');
-  if (r.previous) removeImage(r.previous);
+  if (r.previous) await removeImage(r.previous);
   res.json({ user: await users.findById(req.user.id) });
 };

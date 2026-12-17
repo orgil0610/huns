@@ -5,6 +5,10 @@ const RATING = `(SELECT ROUND(AVG(rating)::numeric, 1) FROM reviews r WHERE r.he
 const VERIFIED = `EXISTS (SELECT 1 FROM animals a JOIN vaccinations v ON v.animal_id = a.id
                   WHERE a.herder_id = h.user_id AND v.verified_by_vet) AS has_vet_records`;
 
+// Keeps one account from filling the site. Locks the herder's row, so parallel requests are counted one after another.
+exports.MAX = { animals: 2000, products: 200, photosPerAnimal: 40 };
+exports.lock = (c, herderId) => c.query('SELECT 1 FROM herder_profiles WHERE user_id = $1 FOR UPDATE', [herderId]);
+
 exports.createProfile = async (c, { userId, slug, displayName, province, soum, bag }) =>
   (await c.query(`INSERT INTO herder_profiles (user_id, slug, display_name, province, soum, bag)
                   VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`, [userId, slug, displayName, province, soum, bag])).rows[0];

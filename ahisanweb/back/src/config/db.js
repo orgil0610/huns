@@ -1,16 +1,12 @@
-const { Pool, types } = require('pg');
+const { types } = require('pg');
+const { platform } = require('../platform');
 
 // DATE columns stay plain "YYYY-MM-DD" text. Without this, pg turns them into JS Dates at local midnight,
 // and in Mongolia (UTC+8) "2026-11-03" was sent as "2026-11-02T16:00:00Z", so every date showed one day early.
 types.setTypeParser(1082, (v) => v);
-const env = require('./env');
 
-const pool = new Pool({
-  connectionString: env.databaseUrl,
-  ssl: env.dbSsl ? { rejectUnauthorized: false } : false,
-  max: 10,
-});
-pool.on('error', (err) => console.error('Unexpected PostgreSQL error', err.message));
+// The migrate and seed scripts use the pool directly.
+const pool = { connect: () => platform().pool().connect(), query: (...args) => platform().pool().query(...args), end: () => platform().pool().end() };
 
 // All values go through $1, $2 ... placeholders, never string concatenation.
 const query = (text, params) => pool.query(text, params);
