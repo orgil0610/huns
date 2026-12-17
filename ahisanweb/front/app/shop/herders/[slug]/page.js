@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useRouteParam } from '@/lib/useRouteParams';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
@@ -11,7 +11,7 @@ import { ProductCard } from '@/components/cards';
 import { ShopAnimalCard } from '@/components/AnimalCard';
 
 export default function HerderProfile() {
-  const { slug } = useParams();
+  const slug = useRouteParam('slug');
   const { user } = useAuth();
   const { data, error, loading, reload } = useApi(async () => {
     const [h, a, p] = await Promise.all([api.herder(slug), api.animals({ herder: slug }), api.products({ herder: slug })]);

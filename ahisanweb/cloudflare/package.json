@@ -1,0 +1,21 @@
+{
+  "name": "malkhuu-cloudflare",
+  "private": true,
+  "type": "module",
+  "description": "Puts the Malchin Market site and API online as one Cloudflare Worker",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "npm run build && wrangler dev --port 8790",
+    "check": "wrangler deploy --dry-run",
+    "deploy": "npm run build && wrangler deploy",
+    "test": "node --test tests/*.test.mjs",
+    "check:api": "node tests/api-check.mjs",
+    "test:all": "bash tests/ci.sh"
+  },
+  "devDependencies": {
+    "wrangler": "^4.172.1"
+  },
+  "dependencies": {
+    "iconv-lite": "^0.6.3"
+  }
+}
